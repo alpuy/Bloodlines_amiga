@@ -577,18 +577,26 @@ flush_code:
 	.macro	BLTGO				| a0,a1 libres
 	movea.l	bq_rd,%a0
 	lea	CUSTOM+0x40,%a1
+	tst.w	34(%a0)			| restauracion tras otra: modo, mascaras, C y B ya estan puestos
+	jbeq	78f
+	lea	16(%a0),%a0
+	lea	16(%a1),%a1
+	jbra	79f
+78:	move.l	(%a0)+,(%a1)+
 	move.l	(%a0)+,(%a1)+
 	move.l	(%a0)+,(%a1)+
 	move.l	(%a0)+,(%a1)+
-	move.l	(%a0)+,(%a1)+
-	move.l	(%a0)+,(%a1)+
+79:	move.l	(%a0)+,(%a1)+
 	move.l	(%a0)+,(%a1)+
 	addq.l	#8,%a1
 	move.l	(%a0)+,(%a1)+
 	move.l	(%a0)+,(%a1)+
 	move.w	(%a0)+,-16(%a1)
 	addq.l	#2,%a0
-	move.l	%a0,bq_rd
+	cmpa.l	bq_lim,%a0		| cola circular
+	jbne	77f
+	movea.l	bq,%a0
+77:	move.l	%a0,bq_rd
 	.endm
 | arranca la cola si el blitter esta parado
 blt_kick:
@@ -606,7 +614,7 @@ blt_kick:
 
 | envia un blit: directo si el blitter esta parado, si no a la cola
 | d0 con  d1 mascara  d2 C=D  d3 B  d4 A  a4 modCB  d6 modAD  d5.w tamano  a3=CUSTOM
-	.macro	SUBMIT
+	.macro	SUBMIT seg=#0
 	move.w	#0x2700,%sr
 	tst.b	blt_run
 	jbne	8f
@@ -618,21 +626,29 @@ blt_kick:
 	move.w	%d5,0x58(%a3)
 	move.w	#0x2000,%sr
 	jbra	9f
-8:	movea.l	bq_wr,%a5
-	cmpa.l	bq_lim,%a5
-	jbcc	7f
+8:	move.w	#0x2000,%sr		| el nodo no se ve hasta avanzar bq_wr
+	movea.l	bq_wr,%a5
 	movem.l	%d0-%d4,(%a5)
 	lea	20(%a5),%a5
 	move.l	%d2,(%a5)+
 	move.l	%a4,(%a5)+
 	move.l	%d6,(%a5)+
 	move.w	%d5,(%a5)+
-	addq.l	#2,%a5
+	move.w	\seg,(%a5)+
+	cmpa.l	bq_lim,%a5
+	jbne	67f
+	movea.l	bq,%a5
+67:	cmpa.l	bq_rd,%a5		| llena: espera a que el blitter saque uno
+	jbeq	67b
+	move.w	#0x2700,%sr
 	move.l	%a5,bq_wr
-	move.w	#0x2000,%sr
-	jbra	9f
-7:	move.w	#0x2000,%sr
-	addq.w	#1,dropped
+	tst.b	blt_run			| pudo pararse mientras tanto
+	jbne	66f
+	st	blt_run
+	movem.l	%a0-%a1,-(%sp)
+	BLTGO
+	movem.l	(%sp)+,%a0-%a1
+66:	move.w	#0x2000,%sr
 9:
 	.endm
 
@@ -807,6 +823,55 @@ tilb:	move.l	%a2,-(%sp)
 	movea.l	(%sp)+,%a2
 	rts
 
+| void tilb4(dst, tcent*[4]): cuatro tiles contiguos, de 32 en 32 bits (traspone 4x4 octetos)
+	.globl	tilb4
+tilb4:	movem.l	%d2-%d7/%a2-%a6,-(%sp)
+	movea.l	48(%sp),%a2
+	movea.l	52(%sp),%a0
+	movem.l	(%a0),%a3-%a6
+	addq.l	#8,%a3
+	addq.l	#8,%a4
+	addq.l	#8,%a5
+	addq.l	#8,%a6
+	move.l	#0x00ff00ff,%d7
+	moveq	#7,%d6
+1:	move.l	(%a3)+,%d0
+	move.l	(%a4)+,%d1
+	move.l	(%a5)+,%d2
+	move.l	(%a6)+,%d3
+	move.l	%d1,%d4
+	lsr.l	#8,%d4
+	eor.l	%d0,%d4
+	and.l	%d7,%d4
+	eor.l	%d4,%d0
+	lsl.l	#8,%d4
+	eor.l	%d4,%d1
+	move.l	%d3,%d4
+	lsr.l	#8,%d4
+	eor.l	%d2,%d4
+	and.l	%d7,%d4
+	eor.l	%d4,%d2
+	lsl.l	#8,%d4
+	eor.l	%d4,%d3
+	swap	%d2
+	move.w	%d0,%d4
+	move.w	%d2,%d0
+	move.l	%d0,(%a2)
+	move.w	%d4,%d2
+	swap	%d3
+	move.w	%d1,%d5
+	move.w	%d3,%d1
+	move.l	%d1,112(%a2)
+	swap	%d2
+	move.w	%d5,%d3
+	move.l	%d2,224(%a2)
+	swap	%d3
+	move.l	%d3,336(%a2)
+	lea	448(%a2),%a2
+	dbra	%d6,1b
+	movem.l	(%sp)+,%d2-%d7/%a2-%a6
+	rts
+
 | void restl(rect*, n, clean[2], buf[2] del dorso): copia de limpio a dibujo
 restl:	movem.l	%d2-%d7/%a2-%a6,-(%sp)
 	movea.l	48(%sp),%a0
@@ -814,6 +879,7 @@ restl:	movem.l	%d2-%d7/%a2-%a6,-(%sp)
 	movea.l	56(%sp),%a1
 	movea.l	60(%sp),%a2
 	lea	CUSTOM,%a3
+	suba.l	%a6,%a6
 	jbra	2f
 1:	move.l	(%a0)+,%d2
 	move.w	(%a0)+,%d5
@@ -834,7 +900,8 @@ restl:	movem.l	%d2-%d7/%a2-%a6,-(%sp)
 	move.l	#0x09f00000,%d0
 	moveq	#-1,%d1
 	moveq	#0,%d3
-	SUBMIT
+	SUBMIT	%a6
+	movea.w	#1,%a6
 2:	dbra	%d7,1b
 	movem.l	(%sp)+,%d2-%d7/%a2-%a6
 	rts
@@ -847,10 +914,20 @@ x_level3:
 	tst.b	blt_run
 	jbeq	3f
 	btst	#6,CUSTOM+0x02		| aun ocupado (interrupcion vieja)
-	btst	#6,CUSTOM+0x02
+	|btst	#6,CUSTOM+0x02
 	jbne	3f
 	movea.l	bq_rd,%a0
-	cmpa.l	bq_wr,%a0
+	tst.b	nflip			| se acaba de terminar la ultima copia de una imagen pendiente?
+	jbeq	2f
+	cmpa.l	fmark,%a0
+	jbne	4f
+	st	fdone
+4:	cmpi.b	#2,nflip
+	jbcs	2f
+	cmpa.l	fmark+4,%a0
+	jbne	2f
+	st	fdone+1
+2:	cmpa.l	bq_wr,%a0
 	jbeq	1f
 	BLTGO
 	jbra	3f
@@ -864,16 +941,17 @@ x_level3:
 	lea	CUSTOM,%a1
 	move.w	#0x0020,0x9c(%a1)
 	addq.w	#1,vblcnt
-	tst.b	flip_pend		| imagen nueva lista?
+	tst.b	nflip			| imagen nueva lista? (cola de hasta dos)
 	jbeq	5f
-	tst.b	blt_run
-	jbne	5f
-	move.l	bq_rd,%d0
-	cmp.l	bq_wr,%d0
-	jbne	5f
-	move.l	flip_cop,0x80(%a1)
+	tst.b	fdone
+	jbeq	5f
+	move.l	fcop,0x80(%a1)
 	move.w	%d0,0x88(%a1)
-	clr.b	flip_pend
+	move.l	fcop+4,fcop
+	move.l	fmark+4,fmark
+	move.b	fdone+1,fdone
+	clr.b	fdone+1
+	subq.b	#1,nflip
 	addq.w	#1,shown
 5:	tst.b	vbusy
 	jbne	6f
@@ -909,6 +987,10 @@ x_idle:	move.w	#0x2000,%sr
 	st	vbusy
 	move.b	wlate,late
 	clr.b	wlate
+	tst.b	bigmem			| con triple bufer un retraso menor de un cuadro se absorbe
+	jbeq	4f
+	clr.b	late
+4:
 	tst.b	lag			| quedan mas pasos detras: este tampoco se dibuja
 	jbeq	3f
 	st	late
@@ -1003,7 +1085,7 @@ padst:	cmpi.w	#9,gram+0x9002
 
 | ------------------------------------------------ variables
 	.bss
-	.globl	regs,cram,vsram,evp,curline,paldirty,bq_rd,bq_wr,blt_run,flip_pend,flip_cop,chiplo,chiphi
+	.globl	regs,cram,vsram,evp,curline,paldirty,bq_rd,bq_wr,blt_run,nflip,fcop,fmark,fdone,chiplo,chiphi
 	.globl	bigmem,keymap,steps,shown,cputype,vblcnt,late,lag,sndinit,crashpc,crashvec,crashregs,inhint,sndbus
 	.balign	4
 regs:	.ds.w	32
@@ -1012,7 +1094,8 @@ vsram:	.ds.w	64
 evp:	.ds.l	1
 bq_rd:	.ds.l	1
 bq_wr:	.ds.l	1
-flip_cop: .ds.l	1
+fcop:	.ds.l	3
+fmark:	.ds.l	3
 chiplo:	.ds.l	1
 chiphi:	.ds.l	1
 crashpc: .ds.l	1
@@ -1035,7 +1118,8 @@ pend:	.ds.b	1
 inhint:	.ds.b	1
 paldirty: .ds.b	1
 blt_run: .ds.b	1
-flip_pend: .ds.b 1
+nflip:	.ds.b	1
+fdone:	.ds.b	3
 vbusy:	.ds.b	1
 lag:	.ds.b	1
 late:	.ds.b	1

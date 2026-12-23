@@ -17,14 +17,16 @@ El programa es un bloque que se mueve entero: juego (0), RAM del juego (0x100000
 320x224 a 60 Hz, 8 planos: 4 para el plano A y 4 para el B. La paleta de 256 colores es una tabla de
 mezcla de los dos códigos de 4 bits, así que los sprites son BOBs que escriben códigos reservados.
 
-- El scroll es un anillo de filas por plano, con copia limpia y doble búfer. El copper cambia
+- El scroll es un anillo de filas por plano, con copia limpia y triple búfer (doble sin fast): la CPU
+  prepara una imagen mientras el blitter acaba la anterior. El copper cambia
   punteros, módulos y retardo por tramos.
 - Cada plano dispone de 13 o 14 colores. `recode_plane` los reparte según lo que hay en pantalla y
   funde los más parecidos; se repite si la paleta cambia y el error crece.
 - Los manejadores HBlank del juego se ejecutan una vez por imagen en modo grabación. Lo que escriben
   se convierte en lista del copper.
 - H32 se muestra centrado estrechando la ventana. La ventana del VDP ocupa filas propias del anillo A.
-- Si falta tiempo, se saltan imágenes, no pasos de lógica (hasta 7 seguidos).
+- Si falta tiempo, se saltan imágenes, no pasos de lógica (hasta 7 seguidos). Con fast, un
+  retraso menor de un cuadro se absorbe y la imagen se dibuja igual.
 
 ## Sonido
 

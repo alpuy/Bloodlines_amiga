@@ -22,6 +22,7 @@ static struct ch cs[6]; static s8*chipw[6][2],*mixb[2],*sil; static u8 owner[3]=
 u16 sndt; u8 half,mixi; static u16 pcmleft; u8 gain=2; static s32 lfo; static u16 lfoph;
 static const u16 lfoinc[8]={2179,3044,3296,3488,3767,5272,26334,39528}; static const u8 pmd[8]={0,2,4,6,8,12,24,47};   /* profundidad: 1/2^20 por unidad de triangulo */
 static const u8 carr[8]={8,8,8,8,10,14,14,15};
+static s8 mixf[MIXN] __attribute__((aligned(4)));
 static s16 b1[NMAX],b2[NMAX],bo[NMAX];
 
 void synth_init(void){
@@ -67,7 +68,7 @@ static void wave(struct ch*c,u32 nmax){
     /* realimentacion fuerte = ruido (platos, golpes): no hay ciclo que repetir, se genera seguido */
     c->nz=c->fb>4&&(u32)A[0]*2>>(10-c->fb)>700;
     if(c->nz){ n=bigmem?230:130; u32 q=bigmem?1219:2156; for(u32 k=0;k<4;k++){ u32 x=f*m[k]; if(x>3000000)x=3000000; st[k]=x*q>>16; ph[k]=c->oph[k]; } c->freq=~0u; c->lg=0; }
-    else { c->freq=f; u32 lg=5; while((1u<<lg)<nmax&&(f<<(lg+1)>>8)<28800)lg++; while(lg>2&&(f<<lg>>8)>28800)lg--;
+    else { c->freq=f; u32 lg=5; while((1u<<lg)<nmax&&(f<<(lg+1)>>8)<20000)lg++; while(lg>2&&(f<<lg>>8)>20000)lg--;
         n=1<<lg; c->lg=lg; for(u32 k=0;k<4;k++)st[k]=(65536>>lg)*m[k]; }
     #define G(d,mm,k,ad) ph[k]=opgen(d,mm,n,st[k],A[k],ad,ph[k])
     if(A[0]) ph[0]=opfb(b1,c->last,n,st[0],A[0],c->fb?10-c->fb:16,ph[0]); else for(u32 i=0;i<n;i++)b1[i]=0;
@@ -120,8 +121,8 @@ void synth(void){
         level(c);
         if(!c->vol&&!k){ c->on=0; if(c->slot<3){owner[c->slot]=255;c->slot=255;} continue; }
         if(c->dirty)c->score=2000;
-        if(c->score>24&&!c->nz&&(!worst||c->score>worst->score))worst=c; }
-    if(worst){ wave(worst,nmax); level(worst); }
+        if(c->score>48&&!c->nz&&(!worst||c->score>worst->score))worst=c; }
+    if(worst&&(!bigmem||(sndt&1)||worst->score>=2000)){ wave(worst,nmax); level(worst); }
     /* reparto: las mas agudas directas, el resto a la mezcla */
     for(u32 i=0;i<6;i++){ struct ch*c=&cs[i]; if(!c->on||c->slot<3)continue;
         u32 b=255; for(u32 v=pcmleft?2:0;v<3;v++)if(owner[v]==255){b=v;break;}
@@ -135,11 +136,12 @@ void synth(void){
     for(u32 i=0;i<6;i++){ struct ch*c=&cs[i]; if(c->on&&c->slot==255&&c->vol&&!c->nz){ mx[nm++]=c; } }
     while(nm>(bigmem?3u:2u)){ u32 q=0; for(u32 i=1;i<nm;i++)if(mx[i]->vol<mx[q]->vol)q=i; mx[q]=mx[--nm]; }
     for(u32 i=0;i<nm;i++)sum+=mx[i]->vol;
-    s8*d=mixb[mixi];
+    s8*d=bigmem?mixf:mixb[mixi];                 /* byte a byte en fast; a chip se copia de 4 en 4 */
     if(!nm){ for(u32 i=0;i<MIXN/4;i++)((u32*)d)[i]=0; }
     for(u32 i=0;i<nm;i++){ struct ch*c=mx[i]; u32 v=sum>64?c->vol*64/sum:c->vol,n=1<<c->lg;
         if(c->mv!=v){ c->mv=v; for(u32 j=0;j<n;j++)c->mw[j]=c->w[j]*(s32)v>>6; }
         mixv(d,c->mw,c->lg,&c->ph,(c->pms?c->freq+((s32)(c->freq>>4)*pmd[c->pms]*lfo>>13):c->freq)*1523u,MIXN,i); }     /* 2^32/(256*11014) */
+    if(bigmem){ u32*o=(u32*)mixb[mixi]; const u32*q=(const u32*)mixf; for(u32 i=0;i<MIXN/4;i++)*o++=*q++; }
 }
 /* voz digital: 8 bits a 8,5 kHz por los dos lados */
 void pcm_stop(void){ if(pcmleft){ AUD(0)[4]=AUD(1)[4]=0; pcmleft=1; } }
