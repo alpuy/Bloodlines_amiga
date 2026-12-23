@@ -1,8 +1,8 @@
-# video.py zona|intro segundos salida "rotulo": graba el port en marcha (imagen y sonido) en un clip sin perdida
+# video.py zona|intro segundos salida "rotulo": graba el port en marcha (imagen y sonido) en un clip sin perdida (UAE=opcion=valor,...)
 import sys;Z_=sys.argv[1];SEC=float(sys.argv[2]);OUT=sys.argv[3];TXT=sys.argv[4];sys.argv=['x','L','1','0','100']
 exec(open(__import__('os').path.dirname(__import__('os').path.abspath(__file__))+'/compare.py').read().split("if __name")[0])
 import wave,subprocess
-a=Amiga(fast=True);N=round(SEC*60);SR=44100
+a=Amiga(fast=True,**{k:v.encode() for k,v in (x.split('=') for x in __import__('os').environ.get('UAE','').split(',') if x)});N=round(SEC*60);SR=44100
 if Z_=='intro':
     load(a)
     while a.w(a.gb+0x109000)<1165:a.want=False;a.run()

@@ -24,6 +24,8 @@ Sin memoria fast arranca y se juega, pero va a saltos (unas 8 imágenes/s) y ya 
 - 5-2: faltan los haces de luz diagonales; la sala se ve en penumbra uniforme.
 - 5-1: la hierba azul del primer plano sale por detrás del suelo. Es fondo B con prioridad, y el motor solo
   aplica la prioridad de los fondos frente a los sprites.
+- Introducción: con CPU rápida la cara de Drácula puede salir gris en vez de azulada (faltan colores en el
+  plano y se funden).
 - 3-9: humo y piedras pueden verse por delante de las nubes. Sin fast faltan algunos objetos.
 - 4-8: el disco giratorio sale con otro tono, y sin fast pierde trozos. En 3-7 cambia el tono de las plataformas.
 - 3-5 y 2-5: el scroll por columnas es aproximado.
