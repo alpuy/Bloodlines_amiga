@@ -1,0 +1,47 @@
+diff --git a/Makefile b/Makefile
+index e2eda9a..926f874 100644
+--- a/Makefile
++++ b/Makefile
+@@ -325,7 +325,7 @@ ifeq ($(DEBUG), 1)
+    CFLAGS += -O0 -g
+ else
+    CFLAGS += -O3 -Wno-format -Wno-format-security -Wno-free-nonheap-object
+-   LDFLAGS += -s
++   #LDFLAGS += -s
+ endif
+ 
+ # Zlib
+diff --git a/sources/src/newcpu.c b/sources/src/newcpu.c
+index 0a194a8..623c12d 100644
+--- a/sources/src/newcpu.c
++++ b/sources/src/newcpu.c
+@@ -6135,6 +6135,21 @@ static void m68k_run_3p(void)
+ 
+ /* "cycle exact" 68020/030  */
+ 
++/* instrumentacion del port */
++uae_u32 dbg_prof_on, dbg_prof[1<<23], dbg_hist[65536], dbg_histn, dbg_brk, dbg_brkhit;
++static evt_t dbg_last; static uae_u32 dbg_lastpc;
++uae_u32 dbg_reg(int n){ return n<16?regs.regs[n]:n==16?m68k_getpc():n==17?(MakeSR(),regs.sr):n==18?regs.vbr:n==19?regs.cacr:0; }
++uae_u32 dbg_rl(uae_u32 a){ return get_long(a); }
++void dbg_wl(uae_u32 a,uae_u32 v){ put_long(a,v); }
++void dbg_wb(uae_u32 a,uae_u32 v){ put_byte(a,v); }
++uae_u32 dbg_rb(uae_u32 a){ return get_byte(a); }
++static void dbg_step(void){
++	uae_u32 pc=m68k_getpc(); evt_t c=get_cycles();
++	if(dbg_prof_on&1) dbg_prof[(dbg_lastpc>>1)&0x7fffff]+=(uae_u32)((c-dbg_last)/(CYCLE_UNIT/2));
++	if(dbg_prof_on&2) dbg_hist[dbg_histn++&65535]=pc;
++	if(dbg_brk && pc==dbg_brk){ dbg_brkhit++; dbg_prof_on&=~2; }
++	dbg_last=c; dbg_lastpc=pc;
++}
+ static void m68k_run_2ce (void)
+ {
+ 	struct regstruct *r = &regs;
+@@ -6184,6 +6199,7 @@ static void m68k_run_2ce (void)
+ #if 0
+ 				static int prevopcode;
+ #endif
++				if(dbg_prof_on|dbg_brk) dbg_step();
+ 				r->instruction_pc = m68k_getpc ();
+ 
+ #if 0

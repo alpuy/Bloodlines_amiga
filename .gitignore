@@ -1,0 +1,11 @@
+# Material del juego, Kickstart y emuladores: nunca se suben
+build/
+emu/
+__pycache__/
+*.rom
+*.md.bin
+*.bin
+*.zip
+*.adf
+*.gen
+*.smd

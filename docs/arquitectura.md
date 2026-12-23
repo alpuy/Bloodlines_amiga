@@ -1,0 +1,41 @@
+# Arquitectura
+
+## Memoria
+
+El programa es un bloque que se mueve entero: juego (0), RAM del juego (0x100000), copia de la VRAM
+(0x110000), RAM del Z80 (0x120000) y motor (0x122000).
+
+- **Sin fast**: el bloque está en la dirección 0 de la chip y los gráficos, detrás.
+- **Con fast**: el bloque va a un múltiplo de 64 KB de la fast. En la chip quedan una copia del
+  programa (vectores y voces digitales) y los gráficos desde 0x100000.
+
+`build.py` enlaza el motor en dos bases y compara: cada palabra distinta es una reubicación
+(`reloc.bin`). Una diferencia que no sea exactamente la de las bases detiene la construcción.
+
+## Vídeo
+
+320x224 a 60 Hz, 8 planos: 4 para el plano A y 4 para el B. La paleta de 256 colores es una tabla de
+mezcla de los dos códigos de 4 bits, así que los sprites son BOBs que escriben códigos reservados.
+
+- El scroll es un anillo de filas por plano, con copia limpia y doble búfer. El copper cambia
+  punteros, módulos y retardo por tramos.
+- Cada plano dispone de 13 o 14 colores. `recode_plane` los reparte según lo que hay en pantalla y
+  funde los más parecidos; se repite si la paleta cambia y el error crece.
+- Los manejadores HBlank del juego se ejecutan una vez por imagen en modo grabación. Lo que escriben
+  se convierte en lista del copper.
+- H32 se muestra centrado estrechando la ventana. La ventana del VDP ocupa filas propias del anillo A.
+- Si falta tiempo, se saltan imágenes, no pasos de lógica (hasta 7 seguidos).
+
+## Sonido
+
+El driver Z80 está traducido a 68000 y corre a 120 Hz por la CIA. `sint.c` convierte los registros
+del YM2612 en ondas de un ciclo: tres canales FM van directos a Paula y el resto se mezcla en el
+cuarto. Los canales con realimentación fuerte (percusión) se generan de forma continua.
+
+La interrupción de sonido baja a nivel 2, salvo si interrumpió al nivel 3: ahí se queda en 3, porque
+reentrar en la cola del blitter la deja colgada.
+
+## Arranque
+
+Disquete y ejecutable comparten `loader.S`. Comprueba la máquina, busca fast, apaga sistema, cachés
+y MMU, se traslada al final de la chip, expande (LZ4) y reubica.

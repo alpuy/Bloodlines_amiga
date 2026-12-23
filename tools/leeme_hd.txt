@@ -1,0 +1,23 @@
+Castlevania Bloodlines para Amiga 1200 - version de disco duro
+
+Copia el fichero Bloodlines a tu disco duro y ejecutalo desde el Shell:
+
+  Bloodlines
+
+Hace falta: 68020 o superior, chipset AGA, 2 MB de chip RAM y unos 850 KB
+libres. Con 2 MB o mas de memoria fast el juego va bastante mas fluido.
+
+El programa apaga el sistema: no vuelve a Workbench. Para salir, reinicia
+con Ctrl-Amiga-Amiga. Espera a que se apague la luz del disco duro antes
+de arrancarlo.
+
+Controles
+  Joystick en el puerto 2     mover
+  Boton 1 / 2 / 3             atacar / saltar / arma especial
+  Mando de CD32               rojo atacar, azul saltar, verde o amarillo
+                              arma especial, Play pausa
+  Teclado: cursores           mover
+  Z / X / C o espacio         atacar / saltar / arma especial
+  Intro                       START (empezar, pausa)
+Con un joystick de menos de tres botones, usa la barra espaciadora para el
+arma especial.
