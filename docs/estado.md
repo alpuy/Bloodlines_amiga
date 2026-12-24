@@ -12,13 +12,16 @@ La máquina de referencia es una A1200 **con memoria fast**. Medido en las 60 zo
 
 | Con memoria fast | Zonas al máximo (47,5 o más) | A 60 Hz, al 95 % (57 o más) | Zonas a 40 o más |
 |---|---|---|---|
-| 68030 a 28 MHz | 49 de 60 | 44 de 60 | 54 de 60 |
-| 68020 a 14 MHz | 26 de 60 | 19 de 60 | 34 de 60 |
+| 68030 a 28 MHz | 47 de 60 | 44 de 60 (*) | 51 de 60 |
+| 68020 a 14 MHz | 24 de 60 | 19 de 60 (*) | 29 de 60 |
+
+(*) A 60 Hz, medido antes de corregir las prioridades. Dibujar los primeros planos cuesta: con el 68020, la 1-1 baja de 32 a 13
+imágenes/s y la 3-1 de 36 a 27; con el 68030, la 3-9 de 39 a 29 y la 1-1 de 50 a 48.
 
 En las zonas pesadas no se gana: cada imagen cuesta unos 25 ms o más con cualquiera de los dos refrescos. A cambio, a 50 Hz
 el desplazamiento da un salto doble cada cinco cuadros. En una máquina PAL la música va un 0,9 % más lenta por su reloj.
 
-### A 60 Hz
+### A 60 Hz (medido antes de corregir las prioridades)
 
 | Con memoria fast | Pasos de juego/s (mediana) | Imágenes/s (mediana) | Zonas a 57 o más | Zonas a 40 o más |
 |---|---|---|---|---|
@@ -42,22 +45,20 @@ Sin memoria fast arranca y se juega, pero va a saltos (unas 8 imágenes/s) y ya 
 
 ARRIBA mantenido al pulsar START, en el título o en el menú: los golpes no quitan vida (`x_vida`) y las vidas se quedan en 9.
 Las caídas siguen matando, sin gastar vidas. Se desactiva al volver al título. `test/truco.py` lo comprueba.
-La imagen cabe por muy poco (unos 400 bytes): lo que se añada al motor hay que compensarlo.
 
 ## Diferencias conocidas
 
 - 5-2: faltan los haces de luz diagonales; la sala se ve en penumbra uniforme.
-- 4-5: la cadena del primer plano sale por detrás de los engranajes. Misma causa que la hierba de la 5-1.
-- 5-1: la hierba azul del primer plano sale por detrás del suelo. Es fondo B con prioridad, y el motor solo
-  aplica la prioridad de los fondos frente a los sprites.
-- Introducción: con CPU rápida la cara de Drácula puede salir gris en vez de azulada (faltan colores en el
-  plano y se funden).
-- 3-9: humo y piedras pueden verse por delante de las nubes. Sin fast faltan algunos objetos.
-- 4-8: el disco giratorio sale con otro tono, y sin fast pierde trozos. En 3-7 cambia el tono de las plataformas.
+- Prioridades: resueltas con memoria fast (hierba y pilares de la 1-1, 5-1, 3-1, cadena de la 4-5, nubes de la 3-9). Sin fast,
+  los primeros planos del fondo B siguen saliendo por detrás y faltan algunos objetos.
+- Sin fast, las pantallas completas (introducción, menús) usan 28 filas y pueden perder sprites o una franja de 8 líneas.
+- 3-1 y 3-2: la arpía sale más gris y el esqueleto pierde un marrón (no caben todos los colores).
+- Selección de personaje: el nombre de John sale rosado en vez de naranja.
+- 4-8: el disco giratorio puede salir con otro tono, y sin fast pierde trozos. En 3-7 cambia el tono de las plataformas.
 - 3-5 y 2-5: el scroll por columnas es aproximado.
 - Sonido: seis canales FM en cuatro de Paula. Con las seis voces a la vez se pierde la más floja. Las
   voces digitales no se han comparado con el original.
-- Menús, finales y contraseñas no se han comparado uno a uno.
+- Los finales del juego no se han comparado con el original.
 
 ## Pruebas
 
@@ -69,6 +70,9 @@ La imagen cabe por muy poco (unos 400 bytes): lo que se añada al motor hay que 
 | `test/blits.py zonas` | Accesos a chip por imagen, según el tipo de copia |
 | `test/limite.py zonas` | Reparto del tiempo: sonido, juego, dibujo y blitter |
 | `test/video.py` | Graba un clip con sonido |
+| `test/prio.py "zonas" pasos semilla` | Reconstruye cada imagen como el VDP y cuenta los píxeles de la capa equivocada. Lo que queda son bordes de 1 píxel e imágenes tomadas en distinto momento |
+| `test/menus.py inicio, clave, opciones o partida` | Lo mismo en las pantallas que no son fases |
+| `test/selec.py pasos` | Selección de personaje, Mega Drive y A1200 (`DER=1`: Eric) |
 | `test/intro.py` | Compara la introducción |
 | `test/sonido.py zona segundos` | Compara notas y nivel de audio |
 | `test/azar.py semilla segundos "zonas"` | Mandos al azar; busca cuelgues |

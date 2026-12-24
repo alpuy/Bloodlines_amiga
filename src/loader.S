@@ -149,7 +149,23 @@ stage2:	movea.l	%a4,%sp			| la pila crece hacia el hueco libre
 	adda.l	C2(%a4),%a2
 	suba.l	%a1,%a1
 	bsr	unlz
+| el motor se expande donde esta el cargador: este se muda al final del bloque del juego, ya gastado
+	move.l	C1(%a4),%d1
+	move.l	C2(%a4),%d0
+	sub.l	%d1,%d0
+	andi.w	#-4,%d0
+	sub.l	%d0,C2(%a4)
+	sub.l	%d0,RL(%a4)
 	movea.l	%a4,%a0
+	adda.l	%d0,%a4
+	movea.l	%a4,%a1
+	movea.l	%a4,%sp
+	lsr.l	#2,%d1
+1:	move.l	(%a0)+,(%a1)+
+	subq.l	#1,%d1
+	bne.s	1b
+	jmp	(2f-_start,%a4)
+2:	movea.l	%a4,%a0
 	adda.l	C2(%a4),%a0
 	movea.l	%a4,%a2
 	adda.l	RL(%a4),%a2

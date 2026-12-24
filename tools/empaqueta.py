@@ -43,7 +43,7 @@ def monta(raw):
     t=struct.unpack('>6I',raw[-24:]);p=0;P=[]
     for n in t[:5]:P.append(raw[p:p+n]);p+=n
     prog,port,rel,ld,boot=P;c1,c2=lz4(prog),lz4(port);im=bytearray(ld);h=[len(im)];im+=c1;h.append(len(im));im+=c2;h.append(len(im));im+=rel;im+=b'\0'*(-len(im)%4)
-    struct.pack_into('>6I',im,4,*h,len(im),len(port),t[5]);assert len(im)<=0x200000-0x122000-len(port)-256,('no cabe en memoria',len(im))
+    struct.pack_into('>6I',im,4,*h,len(im),len(port),t[5]);assert len(im)<=0xff000 and len(ld)%4==0,('no cabe en memoria',len(im))
     b=bytearray(boot);struct.pack_into('>I',b,16,len(im));from mkadf import adf
     w=len(im)//4;return adf(bytes(b),bytes(im)),struct.pack('>8I',0x3f3,0,1,0,0,w,0x3e9,w)+bytes(im)+struct.pack('>I',0x3f2)
 if __name__=='__main__':
