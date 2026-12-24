@@ -38,6 +38,12 @@ anterior (a87e9a0) daba 36 zonas a 57 o más en esta misma prueba.
 
 Sin memoria fast arranca y se juega, pero va a saltos (unas 8 imágenes/s) y ya no se optimiza.
 
+## Truco para probar
+
+ARRIBA mantenido al pulsar START, en el título o en el menú: los golpes no quitan vida (`x_vida`) y las vidas se quedan en 9.
+Las caídas siguen matando, sin gastar vidas. Se desactiva al volver al título. `test/truco.py` lo comprueba.
+La imagen cabe por muy poco (unos 400 bytes): lo que se añada al motor hay que compensarlo.
+
 ## Diferencias conocidas
 
 - 5-2: faltan los haces de luz diagonales; la sala se ve en penumbra uniforme.

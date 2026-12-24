@@ -21,3 +21,7 @@ Controles
   Intro                       START (empezar, pausa)
 Con un joystick de menos de tres botones, usa la barra espaciadora para el
 arma especial.
+
+Truco para probar todas las fases: en el menu del titulo manten ARRIBA y pulsa
+START. Los golpes no quitan vida y las vidas no se gastan (REST 09). Caer al
+vacio sigue devolviendote al principio del tramo.

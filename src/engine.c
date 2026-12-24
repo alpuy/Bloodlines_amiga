@@ -31,6 +31,7 @@ u16 frame=1;
 static u32 tbase[2048]; static u16 tver[2048],tmsk[2048],gver=1,bver[129];
 static u8 tchg[2048],anychg; static u16 tcl[2048],ntc;      /* tiles cambiados desde la ultima imagen */
 static u32 trow[2][2048],drow[2];                              /* filas del anillo que usan cada tile (bit 31: marcador) */
+#define COLD __attribute__((optimize("Os","no-tree-loop-distribute-patterns")))     /* se ejecuta pocas veces: menos tamano */
 static u8 rmin[2][64] __attribute__((aligned(4))),rmax[2][64] __attribute__((aligned(4))),ntd[2]={1,1};   /* ntd: el mapa ha cambiado */
 #define NT(P) ((u16*)(vram+((P)?0xe000:0xc000)))
 #define TSRC(t) ((const u8*)(tbase[t]+((u32)(t)<<5)))
@@ -665,14 +666,14 @@ static NI void build_cop(void){
 
 /* ---------------------------------------------------------------- cuadro */
 extern u8 _end[];
-static u8*pools(u8*p){                      /* listas y caches: en fast si la hay, si no en chip */
+COLD static u8*pools(u8*p){                      /* listas y caches: en fast si la hay, si no en chip */
     u32 F=bigmem; nbob=F?1500:200; bobs=(void*)p;p+=(nbob*sizeof(struct bob)+3)&~3;
     cr=(void*)p;p+=NCR*sizeof(struct rect); if(F){ hudf=(void*)p;p+=6144; for(u32 i=0;i<=NB;i++){ lgs[i]=(void*)p;p+=801*sizeof(struct lg); } opq=(void*)p;p+=2048*8; wmap=(void*)p;for(u32 i=0;i<256;i++)wmap[i].ep=0,wmap[i].w=0xffff,wmap[i].e=0;p+=256*sizeof*wmap; lom=(void*)p;for(u32 i=0;i<128;i++)lom[i].b=0,lom[i].m=0,lom[i].sig=0;p+=128*sizeof*lom; }
     u32 n=F?1000:100; bq=(void*)p;p+=n*sizeof(struct node); bq_lim=p; dqn=F?800:120; for(u32 i=0;i<(F?NC:2);i++){ dqb[i]=(void*)p;p+=(dqn+1)*sizeof(struct node); }
     nrect=F?1000:80; for(u32 i=0;i<2*(NB+1);i++){ if(!F&&i>>1>1&&i>>1<NB)continue; sr[i>>1][i&1]=(void*)p;p+=(nrect+232)*sizeof(struct rect); }
     n=F?1024:64; ntcm=n-1; tcache=(void*)p; for(u32 i=0;i<n;i++)tcache[i].src=0; p+=n*sizeof(struct tcent);
     return p; }
-static void layout(void){ nb=bigmem&&ytop?3:2; nc=nb>2?NC:2; cb=0; pacing=nb>2?120:0; back=cur=0;                   /* reparte la memoria chip segun haya marcador o no */
+COLD static void layout(void){ nb=bigmem&&ytop?3:2; nc=nb>2?NC:2; cb=0; pacing=nb>2?120:0; back=cur=0;                   /* reparte la memoria chip segun haya marcador o no */
     Hc=ytop?26:29; HL=Hc*8; u8*p=(u8*)(((u32)chiplo+15)&~7); u32 sz=HL*ROWB;
     for(u32 i=0;i<nc;i++){cop[i]=p;p+=COPB;} copblank=p;p+=64; ones=p;p+=48; hud=p;p+=48*4*32;
     p+=64; for(u32 P=0;P<2;P++){ clean[P]=p;p+=sz; for(u32 i=0;i<nb;i++){buf[P][i]=p;p+=sz;} }
@@ -701,7 +702,7 @@ static u32 worse(void){                      /* planos cuyos colores fundidos ya
     w&=~m; for(u32 P=0;P<3;P++)if(w>>P&1){ if((u16)(vblcnt-lastrec[P])<hold[P]*3)hold[P]=hold[P]<900?hold[P]*2:hold[P]; else hold[P]=30; }
     return w; }
 extern void sint_tabs(void);
-void engine_init(void){
+COLD void engine_init(void){
     sint_tabs();
     for(u32 i=0;i<16;i++){ u32 v=0,s=0; for(int k=0;k<4;k++)if(i>>k&1)v|=1u<<(24-8*k),s|=1<<(2*k); sp2[i]=v;spr4[i]=s; }
     for(u32 i=0;i<256;i++){ tn3[i]=sp2[i>>4]<<1|sp2[i&15]; tf3[i]=sp2[i&15]<<1|sp2[i>>4]; }
@@ -763,7 +764,7 @@ void render(void){
     __asm__ volatile("move.w #0x2000,%%sr":::"memory"); if(++back>=nb)back=0; if(++cb>=nc)cb=0; frame++; }
 
 /* ---------------------------------------------------------------- mandos: SACBRLDU */
-u32 read_pad(void){
+COLD u32 read_pad(void){
     static const u8 km[][2]={{0x4c,1},{0x4d,2},{0x4f,4},{0x4e,8},{0x32,0x10},{0x33,0x20},{0x40,0x20},{0x31,0x40},{0x44,0x80},{0x43,0x80},{0x45,0x80},
         {0x3e,1},{0x1e,2},{0x2d,4},{0x2f,8}};
     u32 r=0; for(u32 i=0;i<sizeof km/2;i++)if(keymap[km[i][0]])r|=km[i][1];

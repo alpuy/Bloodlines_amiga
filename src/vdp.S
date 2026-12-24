@@ -1164,8 +1164,39 @@ x_pads:	movem.l	%d0-%d4/%a0-%a2,-(%sp)
 	moveq	#0,%d0
 	lea	gram+0x9062,%a0
 	jbsr	padst
-	movem.l	(%sp)+,%d0-%d4/%a0-%a2
+| truco: ARRIBA mantenido al pulsar START en el titulo o en el menu
+	move.w	gram+0x9060,%d0		| actuales, nuevos
+	andi.w	#0x0180,%d0
+	cmpi.w	#0x0180,%d0
+	seq	%d0
+	move.w	gram+0x9002,%d1
+	cmpi.w	#3,%d1
+	jbcc	1f
+	move.b	%d0,truco
+1:	cmpi.w	#4,%d1
+	jbne	2f
+	cmpi.w	#6,gram+0x9004
+	jbne	2f
+	tst.b	%d0
+	jbeq	2f
+	st	truco
+	clr.w	gram+0x9010		| el cursor pudo moverse: siempre 1P START
+2:	cmpi.w	#9,%d1
+	jbne	3f
+	tst.b	truco
+	jbeq	3f
+	move.w	#9,gram+0xfb2e		| vidas (BCD)
+3:	movem.l	(%sp)+,%d0-%d4/%a0-%a2
 	rts
+| sustituye a move.w 9c10,d1 en la rutina que resta d0 (dano > 0, cura < 0) de la vida
+	.globl	x_vida
+x_vida:	move.w	gram+0x9c10,%d1
+	tst.b	truco
+	jbeq	1f
+	tst.w	%d0
+	jble	1f
+	add.w	%d0,%d1
+1:	rts
 | aplica la configuracion de botones del juego y calcula pulsaciones nuevas
 padst:	cmpi.w	#9,gram+0x9002
 	jbne	5f
@@ -1240,7 +1271,8 @@ fage:	.ds.w	4
 pace:	.ds.b	1
 bwait:	.ds.b	1
 pacing:	.ds.b	1
-	.globl	pal50
+	.globl	pal50,truco
+truco:	.ds.b	2
 pal50:	.ds.b	1
 fase:	.ds.b	1
 	.even

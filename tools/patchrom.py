@@ -117,6 +117,7 @@ expect(0x3fc,'027cf8ff6102');ww(0x3fc,0x4ef9);wl(0x3fe,sym['x_idle'])
 expect(0x4ca,'4eb90000afa6');jsr(0x4ca,'x_commit_hook')
 expect(0x54e,'143900a10001');ww(0x54e,0x7400,0x4e71,0x4e71)        # region/consola
 ww(0x52c,0x4279,0x10+H_,0xfb28,0x4e75)                                    # sin bloqueo regional
+expect(0x11f68,'323900ff9c10');jsr(0x11f68,'x_vida')                    # truco de no perder vida
 # ---- 5. sonido: bus Z80 siempre concedido, RAM Z80 virtual
 for a in range(0xeb8c0,0xebd64,2):
     if W(a)==0x33fc and L(a+4) in(0xa11100,0xa11200): ww(a,*[0x4e71]*4)
