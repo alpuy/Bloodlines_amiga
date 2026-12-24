@@ -37,6 +37,13 @@ cuarto. Los canales con realimentación fuerte (percusión) se generan de forma 
 La interrupción de sonido baja a nivel 2, salvo si interrumpió al nivel 3: ahí se queda en 3, porque
 reentrar en la cola del blitter la deja colgada.
 
+Con fast hay tres búferes de imagen pero hasta cuatro imágenes en marcha: si el búfer todavía se está viendo, la CPU
+prepara la siguiente igualmente y la cola lleva una barrera que el blitter pasa en el próximo cambio de imagen. Los
+dibujos no se copian a la cola: un nodo salta a la lista de cada imagen. Antes de encolarlos, `fresh()` hace que el primero
+que cae en una zona lea de la copia limpia y `uncover()` quita esa zona de lo que hay que restaurar. Si una imagen no
+llega a tiempo se trabaja un rato con dos cuadros de margen, para que las imágenes salgan a ritmo constante.
+La copia de la ROM en chip no se puede quitar: el juego lee datos con punteros sin reubicar, además de las voces.
+
 ## Arranque
 
 Disquete y ejecutable comparten `loader.S`. Comprueba la máquina, busca fast, apaga sistema, cachés

@@ -2,7 +2,7 @@
 import sys;ZS=list(map(int,sys.argv[1:]));sys.argv=['x','L','1','0','100','r']
 exec(open(__import__('os').path.dirname(__import__('os').path.abspath(__file__))+'/compare.py').read().split("if __name")[0])
 import bisect
-OPT_=dict(x.split('=') for x in os.environ.get('UAE','').split(',') if x);a=Amiga(fast=True,**{k:v.encode() for k,v in OPT_.items()});snap=am_menu(a);S=a.syms
+a=Amiga(fast=True);snap=am_menu(a);S=a.syms
 y=sorted((v,k) for k,v in S.items() if a.gb+0x122000<=v<a.gb+0x160000 and not k.startswith('.L'));A=[v for v,k in y]
 SND={'opgen','opfb','mixv','synth','wave','level','env','per','snd120','params','pcm_play','pcm_stop','x_level6','sound_init','ymw'}
 for z in ZS:

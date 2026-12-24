@@ -6,7 +6,7 @@ UAE=H+'/emu/libretro-uae/puae_libretro.so';GX=H+'/emu/Genesis-Plus-GX/genesis_pl
 OPT={'puae_model':b'A1200OG','puae_video_standard':b'NTSC','puae_cpu_compatibility':b'exact','puae_video_resolution':b'lores','puae_video_vresolution':b'single','puae_crop':b'disabled','puae_floppy_speed':b'0','puae_floppy_sound':b'100','puae_immediate_blits':b'false','puae_kickstart':b'auto','puae_sound_filter':b'off','puae_vkbd_transparency':b'0%','puae_statusbar':b'bottom','puae_use_whdload':b'disabled','puae_gfx_framerate':b'disabled'}
 class Amiga(Core):
     def __init__(s,fast=False,adf=None,**o):
-        s.fast=fast;s.gb=0;op=dict(OPT);op.update({k:v for k,v in o.items()})
+        s.fast=fast;s.gb=0;op=dict(OPT);op.update({k:v.encode() for k,v in (x.split('=') for x in os.environ.get('UAE','').split(',') if x)});op.update(o)   # UAE=opcion=valor,...
         if fast:op['puae_model']=b'A1200'
         super().__init__(UAE,B+'/sys',op)
         s.l.retro_get_memory_data.restype=C.c_void_p
@@ -37,4 +37,4 @@ class Amiga(Core):
             if s.l_(0x1ffff4)==0x52454459:break
         else:raise SystemExit('no arranca')
         for a,d in imgs:s.wr(a,d)
-        s.wr(0x1ffffc,struct.pack('>I',entry));s.wr(0x1ffff0,b'GOGO');return f
+        s.wr(0x1ffffc,struct.pack('>I',entry));s.wr(0x1ffff8,struct.pack('>I',int(os.environ.get('CACR','0x2909'),16)));s.wr(0x1ffff0,b'GOGO');return f

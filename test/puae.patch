@@ -11,6 +11,32 @@ index e2eda9a..926f874 100644
  endif
  
  # Zlib
+diff --git a/libretro/libretro-core.c b/libretro/libretro-core.c
+index eec029b..ed9e595 100644
+--- a/libretro/libretro-core.c
++++ b/libretro/libretro-core.c
+@@ -3856,9 +3856,9 @@ static void update_variables(void)
+ 
+          if (override_opt.cpu_model >= 68030)
+          {
+-            strcat(uae_config, "mmu_model=");
+-            strcat(uae_config, var.value);
+-            strcat(uae_config, "\n");
++            /* port: sin MMU, para que el 030 use el modo de ciclos exactos */
++            strcat(uae_config, "mmu_model=0\n");
++            strcat(uae_config, "cpu_data_cache=true\n");
+ 
+             strcat(uae_config, "cpu_24bit_addressing=false\n");
+          }
+@@ -3873,7 +3873,7 @@ static void update_variables(void)
+ 
+          if (changed_prefs.cpu_model >= 68030)
+          {
+-            changed_prefs.mmu_model = changed_prefs.cpu_model;
++            changed_prefs.mmu_model = 0;
+             changed_prefs.address_space_24 = false;
+          }
+          else
 diff --git a/sources/src/newcpu.c b/sources/src/newcpu.c
 index 0a194a8..623c12d 100644
 --- a/sources/src/newcpu.c

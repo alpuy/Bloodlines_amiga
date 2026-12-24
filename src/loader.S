@@ -53,7 +53,7 @@ main:	movem.l	%d2-%d7/%a2-%a6,-(%sp)
 	addi.l	#0xffff,%d1
 	clr.w	%d1
 	move.l	hdr+FIN-4(%pc),%d2
-	addi.l	#0x28000,%d2
+	addi.l	#0x58000,%d2
 	add.l	%d1,%d2
 	cmp.l	24(%a0),%d2
 	bhi.s	3f
@@ -172,7 +172,7 @@ stage2:	movea.l	%a4,%sp			| la pila crece hacia el hueco libre
 2:	lea	(%a1,%d0.l*2),%a1
 	add.w	%d2,(%a1)
 	bra.s	1b
-4:	suba.l	%a0,%a0			| copia a fast (la de chip queda para vectores y voces)
+4:	suba.l	%a0,%a0			| copia a fast (la de chip queda: voces digitales y datos que el juego lee con punteros sin reubicar)
 	movea.l	%d6,%a1
 	move.l	PSZ(%a4),%d0
 	addi.l	#0x122003,%d0
@@ -187,7 +187,7 @@ stage2:	movea.l	%a4,%sp			| la pila crece hacia el hueco libre
 	movea.l	%d6,%a2
 	adda.l	#0x122000,%a2
 | caches definitivas
-	move.l	#0x0909,%d2		| 020: solo cuenta el bit 0; 030: datos e instrucciones
+	move.l	#0x2909,%d2		| 020: solo cuenta el bit 0; 030: datos (con write-allocate) e instrucciones, sin rafagas
 	cmpi.b	#4,%d5
 	bcs.s	9f
 	.word	0xf4d8			| cinva bc

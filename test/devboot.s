@@ -24,5 +24,7 @@ start:	move.l	4.w,%a6
 1:	move.l	#0x52454459,0x1ffff4	| 'REDY'
 3:	cmp.l	#0x474f474f,(%a0)	| 'GOGO'
 	bne.s	3b
+	move.l	8(%a0),%d0		| CACR que pone el arnes: el mismo que deja src/loader.S
+	movec	%d0,%cacr
 	move.l	12(%a0),%a1
 	jmp	(%a1)

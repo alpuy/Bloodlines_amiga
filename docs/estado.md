@@ -10,12 +10,18 @@ La máquina de referencia es una A1200 **con memoria fast**. Medido en las 60 zo
 
 | Con memoria fast | Pasos de juego/s (mediana) | Imágenes/s (mediana) | Zonas a 57 o más | Zonas a 40 o más |
 |---|---|---|---|---|
-| 68020 a 14 MHz | 60 | 48 | 24 de 60 | 35 de 60 |
-| 68020 a 28 MHz | 60 | 59 | 35 de 60 | 50 de 60 |
+| 68030 a 28 MHz | 60 | 60 | 46 de 60 | 53 de 60 |
+| 68020 a 14 MHz | 60 | 45 | 23 de 60 | 34 de 60 |
 
-A 14 MHz las más lentas son 24, 29, 41, 42, 45, 53 y 55 (4 a 14 imágenes/s): redibujan casi todo el
-fondo en cada paso. En la 20, la 53 y la 55 tampoco llega la lógica (49, 31 y 53 pasos/s). Con un 68030 a
-56 MHz emulado, ocho zonas de las pesadas y medias dan de 23 a 60 imágenes/s. No se ha medido con 68040 ni 68060.
+Con el 68030 a 28 MHz (lo más cercano a 30 que permite el emulador) se quedan por debajo de 57 imágenes/s:
+1-9 y 2-1 (56), 3-3 (54), 1-8 (48), 4-5 (45 y 47), 2-5 (43), 2-6 (38), 3-9 (37), 4-10 (36), 4-6 y 5-2 (31),
+2-7 (29) y 4-8 (10, y la lógica baja a 56 pasos/s). En casi todas el tope es el blitter: caben unos 38 000 accesos a chip
+por 1/60 s y piden bastantes más (`test/blits.py`), así que una CPU más rápida ayuda poco. En la 5-2 manda la CPU.
+No se ha medido con 68040 ni 68060.
+
+**Ojo con cifras anteriores del 68030:** el emulador no contaba bien los ciclos del 030 (camino con MMU) y ni
+el reloj ni la caché de datos influían. `test/puae.patch` lo corrige. Con el emulador corregido, la versión
+anterior (a87e9a0) daba 36 zonas a 57 o más en esta misma prueba.
 
 Sin memoria fast arranca y se juega, pero va a saltos (unas 8 imágenes/s) y ya no se optimiza.
 
@@ -38,7 +44,8 @@ Sin memoria fast arranca y se juega, pero va a saltos (unas 8 imágenes/s) y ya 
 | Prueba | Qué comprueba |
 |---|---|
 | `test/par.sh 100` | Compara las 60 zonas con la Mega Drive y mide velocidad (`FAST=1` con fast) |
-| `test/veloc.py zonas` | Imágenes y pasos por segundo (`UAE=puae_cpu_multiplier=8` para 28 MHz) |
+| `test/veloc.py zonas` | Imágenes y pasos por segundo (`UAE=puae_cpu_model=68030,puae_cpu_multiplier=8` para un 030 a 28 MHz) |
+| `test/blits.py zonas` | Accesos a chip por imagen, según el tipo de copia |
 | `test/limite.py zonas` | Reparto del tiempo: sonido, juego, dibujo y blitter |
 | `test/video.py` | Graba un clip con sonido |
 | `test/intro.py` | Compara la introducción |
@@ -49,4 +56,4 @@ Sin memoria fast arranca y se juega, pero va a saltos (unas 8 imágenes/s) y ya 
 | `test/fsuae.sh` | Arranque en FS-UAE desde disquete o disco duro |
 | `test/html.js` | La página en Chromium |
 
-Los emuladores van en `emu/` (Genesis-Plus-GX y libretro-uae con `test/puae.patch`).
+Los emuladores van en `emu/` (Genesis-Plus-GX y libretro-uae con `test/puae.patch`). `test/devadf.sh` crea el disquete de arranque de las pruebas.
