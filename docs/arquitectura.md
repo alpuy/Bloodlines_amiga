@@ -42,6 +42,10 @@ prepara la siguiente igualmente y la cola lleva una barrera que el blitter pasa 
 dibujos no se copian a la cola: un nodo salta a la lista de cada imagen. Antes de encolarlos, `fresh()` hace que el primero
 que cae en una zona lea de la copia limpia y `uncover()` quita esa zona de lo que hay que restaurar. Si una imagen no
 llega a tiempo se trabaja un rato con dos cuadros de margen, para que las imágenes salgan a ritmo constante.
+Los sprites que pasan por detrás de decorado prioritario se dibujan una sola vez, con la máscara ya recortada por la CPU
+(`draw_lo`); solo sin fast se sigue pintando el decorado encima (`hicells`). Y `keep()` recuerda qué se dibujó en cada búfer:
+lo que se repite y no toca nada que cambie no se borra ni se repinta, o se repinta solo en las filas afectadas. Si no
+compensa, se desactiva sola un rato.
 La copia de la ROM en chip no se puede quitar: el juego lee datos con punteros sin reubicar, además de las voces.
 
 ## Arranque

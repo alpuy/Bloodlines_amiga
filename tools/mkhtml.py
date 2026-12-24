@@ -22,12 +22,15 @@ r.push(m===0?q:new Uint8Array(await new Response(new Blob([q]).stream().pipeThro
 function bps(p,s){const L=p.length;if(crc(s)!==u32(p,L-12))return null;let i=4,n=()=>{let d=0,k=1;for(;;){const x=p[i++];d+=(x&127)*k;if(x&128)return d;k*=128;d+=k}};n();const o=new Uint8Array(n()),ml=n();i+=ml;let w=0,a=0,b=0;
 while(i<L-12){const v=n(),l=Math.floor(v/4)+1,c=v%4;if(c===0){o.set(s.subarray(w,w+l),w);w+=l}else if(c===1){o.set(p.subarray(i,i+l),w);i+=l;w+=l}else{let d=n();d=d%2?-Math.floor(d/2):d/2;if(c===2){a+=d;o.set(s.subarray(a,a+l),w);a+=l;w+=l}else{b+=d;for(let k=0;k<l;k++)o[w++]=o[b++]}}}
 if(crc(o)!==u32(p,L-8))throw Error('Error al aplicar el parche.');return o}
-/* formato de bloque LZ4, busqueda por cadenas */
-function lz4(s){const n=s.length,o=new Uint8Array(n+(n>>7)+64),H=new Int32Array(65536).fill(-1),V=new Int32Array(n).fill(-1);let w=0,i=0,a=0,D=0;
-const h=p=>Math.imul(s[p]|s[p+1]<<8|s[p+2]<<16|s[p+3]<<24,2654435761)>>>16,ins=p=>{const k=h(p);V[p]=H[k];H[k]=p},ext=v=>{while(v>=255){o[w++]=255;v-=255}o[w++]=v};
-const best=p=>{let q=H[h(p)],L=3,c=0;D=0;const m=n-5-p;while(q>=0&&p-q<65536&&c++<256){if(L<m&&s[q+L]===s[p+L]){let k=0;while(k<m&&s[q+k]===s[p+k])k++;if(k>L){L=k;D=p-q}}q=V[q]}return L};
-while(i<n-12){const L=best(i),d=D;ins(i);if(!d){i++;continue}if(L<64&&i+1<n-12&&best(i+1)>L+1&&D){i++;continue}
-const lit=i-a;o[w++]=Math.min(lit,15)<<4|Math.min(L-4,15);if(lit>=15)ext(lit-15);o.set(s.subarray(a,i),w);w+=lit;o[w++]=d&255;o[w++]=d>>8;if(L-4>=15)ext(L-19);for(let p=i+1;p<Math.min(i+L,n-12);p++)ins(p);i+=L;a=i}
+/* formato de bloque LZ4: la mejor coincidencia de cada posicion y reparto de coste minimo desde el final */
+function lz4(s){const n=s.length,o=new Uint8Array(n+(n>>7)+64),H=new Int32Array(65536).fill(-1),V=new Int32Array(n).fill(-1),M=new Int32Array(n+1),F=new Uint16Array(n+1),C=new Float64Array(n+2),T=new Int32Array(n+1);
+let w=0,i=0,a=0;const e=n-5,ext=v=>{while(v>=255){o[w++]=255;v-=255}o[w++]=v};
+for(let p=0;p<n-12;p++){const k=Math.imul(s[p]|s[p+1]<<8|s[p+2]<<16|s[p+3]<<24,2654435761)>>>16,m=e-p;let q=H[k],L=p&&M[p-1]>4?M[p-1]-1:3,c=0;if(L>3)F[p]=F[p-1];
+while(q>=0&&p-q<65536&&c++<512&&L<m){if(s[q+L]===s[p+L]){let k=0;while(k<m&&s[q+k]===s[p+k])k++;if(k>L){L=k;F[p]=p-q}}q=V[q]}
+M[p]=L>3?L:0;V[p]=H[k];H[k]=p}
+for(let p=n-1;p>=0;p--){let b=C[p+1]+1.01,t=0;const L=M[p];for(let l=L;l>=4;l--){const c=3+(l>18?1+Math.floor((l-19)/255):0)+C[p+l];if(c<b){b=c;t=l}if(L>300&&l<L-20)break}C[p]=b;T[p]=t}
+while(i<n){const L=T[i];if(!L){i++;continue}
+const lit=i-a,d=F[i];o[w++]=Math.min(lit,15)<<4|Math.min(L-4,15);if(lit>=15)ext(lit-15);o.set(s.subarray(a,i),w);w+=lit;o[w++]=d&255;o[w++]=d>>8;if(L-4>=15)ext(L-19);i+=L;a=i}
 const lit=n-a;o[w++]=Math.min(lit,15)<<4;if(lit>=15)ext(lit-15);o.set(s.subarray(a),w);return o.slice(0,w+lit)}
 function monta(r,hd){const v=new DataView(r.buffer),t=[0,1,2,3,4,5].map(i=>v.getUint32(r.length-24+i*4));let p=0;const[prog,port,rel,ld,boot]=t.slice(0,5).map(n=>r.slice(p,p+=n));
 const c1=lz4(prog),c2=lz4(port),h=[ld.length];h.push(h[0]+c1.length);h.push(h[1]+c2.length);const tot=(h[2]+rel.length+3)&~3;if(tot>0x200000-0x122000-port.length-256)throw Error('La imagen no cabe.');

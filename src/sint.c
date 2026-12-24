@@ -5,6 +5,9 @@
 typedef unsigned char u8; typedef unsigned short u16; typedef unsigned int u32;
 typedef signed char s8; typedef short s16; typedef int s32;
 #include "sinttab.h"
+s16 sint_sin[1024]; u16 sint_amp[1024];
+void sint_tabs(void){
+    for(u32 i=0;i<1024;i++){ s16 v=sint_s4[i&256?255-(i&255):i&255]; sint_sin[i]=i&512?-v:v; sint_amp[i]=i<900?(sint_a8[i&63]+(4u<<(i>>6)))>>(3+(i>>6)):0; } }
 #define AUD(v) ((volatile u16*)(0xdff0a0+(v)*16))
 #define DMACON (*(volatile u16*)0xdff096)
 extern u8 ymr[6][256],ymkey[16],ymlfo,bigmem; extern u8*chiphi;

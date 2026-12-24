@@ -53,7 +53,7 @@ main:	movem.l	%d2-%d7/%a2-%a6,-(%sp)
 	addi.l	#0xffff,%d1
 	clr.w	%d1
 	move.l	hdr+FIN-4(%pc),%d2
-	addi.l	#0x58000,%d2
+	addi.l	#0x80000,%d2
 	add.l	%d1,%d2
 	cmp.l	24(%a0),%d2
 	bhi.s	3f

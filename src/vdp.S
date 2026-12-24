@@ -6,7 +6,7 @@
 	.equ CUSTOM,0xdff000
 	.text
 	.globl _start
-| entrada: d0 = CPU (2,3,4,6)  a0,a1 = chip libre [desde,hasta)  d1 = 1: bloque en fast con 352 KB libres tras _end
+| entrada: d0 = CPU (2,3,4,6)  a0,a1 = chip libre [desde,hasta)  d1 = 1: bloque en fast con 512 KB libres tras _end
 _start:
 	move.w	#0x2700,%sr
 	lea	gram+0xff00,%sp

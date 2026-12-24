@@ -10,13 +10,14 @@ La máquina de referencia es una A1200 **con memoria fast**. Medido en las 60 zo
 
 | Con memoria fast | Pasos de juego/s (mediana) | Imágenes/s (mediana) | Zonas a 57 o más | Zonas a 40 o más |
 |---|---|---|---|---|
-| 68030 a 28 MHz | 60 | 60 | 46 de 60 | 53 de 60 |
-| 68020 a 14 MHz | 60 | 45 | 23 de 60 | 34 de 60 |
+| 68030 a 28 MHz | 60 | 60 | 44 de 60 | 55 de 60 |
+| 68020 a 14 MHz | 60 | 42 | 19 de 60 | 33 de 60 |
 
 Con el 68030 a 28 MHz (lo más cercano a 30 que permite el emulador) se quedan por debajo de 57 imágenes/s:
-1-9 y 2-1 (56), 3-3 (54), 1-8 (48), 4-5 (45 y 47), 2-5 (43), 2-6 (38), 3-9 (37), 4-10 (36), 4-6 y 5-2 (31),
-2-7 (29) y 4-8 (10, y la lógica baja a 56 pasos/s). En casi todas el tope es el blitter: caben unos 38 000 accesos a chip
-por 1/60 s y piden bastantes más (`test/blits.py`), así que una CPU más rápida ayuda poco. En la 5-2 manda la CPU.
+1-9, 2-1 y dos zonas que rozan el límite (56 a 57), 3-3 (53), 4-5 (47 y 52), 1-8 (45), 2-5 y 4-6 (43), 4-10 (40),
+2-6 (37), 3-9 (36), 2-7 y 5-2 (30) y 4-8 (19). En las fases 4-x pesan los engranajes: cada unos 10 pasos cambian unas
+1000 celdas del fondo, que la CPU convierte y el blitter copia a los tres búferes. En 2-6 y 2-7 el jefe amontona sprites.
+
 No se ha medido con 68040 ni 68060.
 
 **Ojo con cifras anteriores del 68030:** el emulador no contaba bien los ciclos del 030 (camino con MMU) y ni
@@ -28,6 +29,7 @@ Sin memoria fast arranca y se juega, pero va a saltos (unas 8 imágenes/s) y ya 
 ## Diferencias conocidas
 
 - 5-2: faltan los haces de luz diagonales; la sala se ve en penumbra uniforme.
+- 4-5: la cadena del primer plano sale por detrás de los engranajes. Misma causa que la hierba de la 5-1.
 - 5-1: la hierba azul del primer plano sale por detrás del suelo. Es fondo B con prioridad, y el motor solo
   aplica la prioridad de los fondos frente a los sprites.
 - Introducción: con CPU rápida la cara de Drácula puede salir gris en vez de azulada (faltan colores en el
