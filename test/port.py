@@ -17,7 +17,7 @@ def load(a,chiphi=0x1ffd00,base=None):
                 if not d:break
             p+=d;struct.pack_into('>H',im,p*2,struct.unpack_from('>H',im,p*2)[0]+(base>>16)&0xffff)
     lo=S['_end'] if not base else 0x100000
-    t=bytes.fromhex('7002'+('7201' if base else '7200'))+b'\x20\x7c'+struct.pack('>I',lo)+b'\x22\x7c'+struct.pack('>I',chiphi)+b'\x4e\xf9'+struct.pack('>I',S['_start'])
+    t=bytes([0x70,2,0x72,(1 if base else 0)|(2 if HZ==50 else 0)])+b'\x20\x7c'+struct.pack('>I',lo)+b'\x22\x7c'+struct.pack('>I',chiphi)+b'\x4e\xf9'+struct.pack('>I',S['_start'])
     a.gb=base
     return a.boot(([(base,im)] if base else [])+[(0,im[:0x100000] if base else im),(0x1ffe00,t)],0x1ffe00)
 def step(a,n,pic=None):

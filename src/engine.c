@@ -15,7 +15,7 @@ extern void run_hint(void),flush_code(void);
 #define NI __attribute__((noinline))
 #define BPR 112
 #define ROWB (BPR*4)
-#define VTOP 30                 /* primera linea de barrido (NTSC) */
+extern u8 pal50; static u16 vtop;    /* primera linea de barrido: 30 en NTSC, 60 en PAL */
 #define NOTAG 0x07ff
 #define MARK0 15
 #define MARK1 14
@@ -599,12 +599,13 @@ u16 wpos=0xb2,wnop=0;
 static u8 *cop[NC],*copblank; static u16 colr[80]; static u8 paln[NC]; static u16 lastbd; static u8 lastsh; static u16 pbuf[NC][80]; static u16*cpw; static u16*cpe;
 #define CML(l) do{*(u32*)cpw=(l);cpw+=2;}while(0)          /* de 32 en 32: el bus de la chip cuesta lo mismo */
 #define CM(r,v) CML((u32)(r)<<16|(u16)(v))
-#define CWAIT(l,h) CML((u32)(u16)((u16)((l)+VTOP)<<8|(h)|1)<<16|0xfffe)
+static u8 cwr;                      /* ya se paso la linea 255: el copper solo compara 8 bits y hay que cruzarla aparte */
+#define CWAIT(l,h) do{ u32 l_=(l)+vtop; if(l_>255&&!cwr){ cwr=1; CML(0xffdffffe); } CML((u32)(u16)(l_<<8|(h)|1)<<16|0xfffe); }while(0)
 #define PALW(i) (18+((i)>>5)*66+2+((i)&31)*2+1)      /* palabra del color i en la lista */
 static void cop_init(u8*c){
     cpw=(u16*)c;
     CM(0x1fc,3);CM(0x100,0x0211);CM(0x104,0x0224);CM(0x10c,0x0011);
-    CM(0x08e,VTOP<<8|0x81);CM(0x090,((VTOP+224)&255)<<8|0xc1);CM(0x092,0x18);CM(0x094,0xb8);CM(0x102,0);
+    CM(0x08e,vtop<<8|0x81);CM(0x090,((vtop+224)&255)<<8|0xc1);CM(0x092,0x18);CM(0x094,0xb8);CM(0x102,0);
     for(u32 b=0;b<8;b++){ CM(0x106,b<<13|0x0c20); for(u32 i=0;i<32;i++)CM(0x180+i*2,0); } }
 static u32 lineaddr(u32 P,const struct seg*s,u32 y){ return (u32)buf[P][back]+(s->line+y-s->y0)*ROWB+((s->S+((-s->S)&63))>>3); }
 static void ptrs(u32 P,u32 a,u32 step){ for(s32 k=3;k>=0;k--){ u32 q=a+k*step,r=0xe0+(k*2+P)*4; CM(r,q>>16);CM(r+2,q); } }
@@ -628,7 +629,7 @@ static NI void build_cop(void){
     if(paln[cb]){ u32 all=psrcn>>cb&1; paln[cb]=0; psrcn&=~(1<<cb); u16*o=pbuf[cb];
         for(u32 k=0;k<80;k++)if(all||o[k]!=colr[k]){ u32 v=o[k]=colr[k]; for(u32 b=0;b<8;b++){ u32 m=pmask[k][b]; u16*q=C+PALW(b<<5); for(;m;m>>=1,q+=2)if(m&1)*q=v; } } }
     if(hp)for(u32 k=0;k<65;k++)cv[k]=colr[k];
-    C[9]=VTOP<<8|(0x81+h32); C[11]=((VTOP+224)&255)<<8|(0xc1-h32);
+    C[9]=vtop<<8|(0x81+h32); C[11]=((vtop+224)&255)<<8|(0xc1-h32); cwr=0;
     cpw=C+18+8*66; cpe=C+COPB/2-40;
     levs(0);levs(1); const struct lev*a=lv[0],*b=lv[1]; u32 da=0,db=0; npq=ipq=0;
     u16 c2[64]; if(hp)for(u32 i=0;i<64;i++)c2[i]=cram[i];
@@ -657,8 +658,8 @@ static NI void build_cop(void){
                 for(u32 k=0;k<65;k++){ u32 v=lut12[(c2[k==64?regs[7]&63:k]&0xeee)>>1]; if(sh)v=v>>1&0x777; if(cv[k]!=v){ cv[k]=v; for(u32 b=0;b<8;b++)M[b]|=pmask[k][b]; } }
                 for(u32 b=0;b<8;b++){ u32 m=M[b]; if(!m)continue; pq[npq++]=0x106;pq[npq++]=b<<13|0x0c20; for(u32 i=0;m;m>>=1,i++)if(m&1){ pq[npq++]=0x180+i*2;pq[npq++]=cv[psrc[b<<5|i]]; } } } }
         if(ipq<npq){ u32 k=0; while(ipq<npq&&k<(pt?20:34)){ CML(*(u32*)&pq[ipq]);ipq+=2;k++; } hold=y; }
-        if(pt){ CWAIT(y,pt==3?wpos:0xba);          /* un solo plano: hay tiempo de esperar a la ultima lectura */ if(wnop)CM(0x1fe,0); static const u8 o[8]={7,3,5,1,6,2,4,0};
-            for(u32 i=0;i<8;i++){ u32 q=o[i]; if(!(pt>>(q&1)&1))continue; u32 v=(q&1?pq2:pp)+(q>>1)*BPR; if((((q&1?ob:oa)+(q>>1)*BPR)^v)>>16)CM(0xe0+q*4,v>>16);CM(0xe2+q*4,v); } }
+        if(pt){ CWAIT(y,pt==3?wpos:0xba);          /* un solo plano: hay tiempo de esperar a la ultima lectura */ if(wnop)CM(0x1fe,0); static const u8 o[8]={7,3,5,1,6,2,4,0}; const u16*c0=cpw;
+            for(u32 i=0;i<8;i++){ u32 q=o[i]; if(!(pt>>(q&1)&1))continue; if(cpw-c0>=20&&!cwr&&y+vtop==255){ cwr=1; CML(0xffdffffe); }   /* la recarga acaba ya en la linea 256 */ u32 v=(q&1?pq2:pp)+(q>>1)*BPR; if((((q&1?ob:oa)+(q>>1)*BPR)^v)>>16)CM(0xe0+q*4,v>>16);CM(0xe2+q*4,v); } }
     }
     *cpw++=0xffff;*cpw++=0xfffe; }
 
@@ -710,8 +711,8 @@ void engine_init(void){
     for(u32 i=0;i<2048;i++)tbase[i]=(u32)vram;
     for(u32 P=0;P<2;P++)for(u32 r=0;r<64;r++)rmin[P][r]=255;
     if(bigmem)pools(_end); else chiplo=pools((u8*)(((u32)chiplo+3)&~3));
-    bq_rd=bq_wr=(u8*)bq; evend=evp=ev; ytop=32; layout(); bob_flush();
-    REG(0x1dc)=0; REGL(0x80)=(u32)copblank; REG(0x88)=0; REG(0x40)=0; }
+    bq_rd=bq_wr=(u8*)bq; evend=evp=ev; ytop=32; vtop=pal50?60:30; layout(); bob_flush();
+    REG(0x1dc)=pal50?0x20:0; REGL(0x80)=(u32)copblank; REG(0x88)=0; REG(0x40)=0; }
 static NI void hints(void){
     evp=ev; if((regs[0]&0x10)){ u32 l=regs[10]; u16 k=regs[10];
         flush_code();

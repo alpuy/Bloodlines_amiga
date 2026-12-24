@@ -8,6 +8,18 @@ entera de principio a fin.
 La máquina de referencia es una A1200 **con memoria fast**. Medido en las 60 zonas andando a la derecha
 (`test/veloc.py`, 1,5 s por zona). El juego original va a 60 pasos por segundo.
 
+### A 50 Hz (por defecto)
+
+| Con memoria fast | Zonas al máximo (47,5 o más) | A 60 Hz, al 95 % (57 o más) | Zonas a 40 o más |
+|---|---|---|---|
+| 68030 a 28 MHz | 49 de 60 | 44 de 60 | 54 de 60 |
+| 68020 a 14 MHz | 26 de 60 | 19 de 60 | 34 de 60 |
+
+En las zonas pesadas no se gana: cada imagen cuesta unos 25 ms o más con cualquiera de los dos refrescos. A cambio, a 50 Hz
+el desplazamiento da un salto doble cada cinco cuadros. En una máquina PAL la música va un 0,9 % más lenta por su reloj.
+
+### A 60 Hz
+
 | Con memoria fast | Pasos de juego/s (mediana) | Imágenes/s (mediana) | Zonas a 57 o más | Zonas a 40 o más |
 |---|---|---|---|---|
 | 68030 a 28 MHz | 60 | 60 | 44 de 60 | 55 de 60 |
@@ -46,6 +58,7 @@ Sin memoria fast arranca y se juega, pero va a saltos (unas 8 imágenes/s) y ya 
 | Prueba | Qué comprueba |
 |---|---|
 | `test/par.sh 100` | Compara las 60 zonas con la Mega Drive y mide velocidad (`FAST=1` con fast) |
+| `HZ=60` delante de cualquiera | Prueba el modo de 60 Hz (por defecto, 50) |
 | `test/veloc.py zonas` | Imágenes y pasos por segundo (`UAE=puae_cpu_model=68030,puae_cpu_multiplier=8` para un 030 a 28 MHz) |
 | `test/blits.py zonas` | Accesos a chip por imagen, según el tipo de copia |
 | `test/limite.py zonas` | Reparto del tiempo: sonido, juego, dibujo y blitter |

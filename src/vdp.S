@@ -6,7 +6,7 @@
 	.equ CUSTOM,0xdff000
 	.text
 	.globl _start
-| entrada: d0 = CPU (2,3,4,6)  a0,a1 = chip libre [desde,hasta)  d1 = 1: bloque en fast con 512 KB libres tras _end
+| entrada: d0 = CPU (2,3,4,6)  a0,a1 = chip libre [desde,hasta)  d1: bit 0 = bloque en fast con 512 KB libres tras _end, bit 1 = 50 Hz
 _start:
 	move.w	#0x2700,%sr
 	lea	gram+0xff00,%sp
@@ -18,6 +18,8 @@ _start:
 	move.l	%a0,chiplo
 	move.l	%a1,chiphi
 	move.b	%d0,cputype
+	bclr	#1,%d1
+	sne	pal50
 	move.b	%d1,bigmem
 	lea	gram,%a2
 	move.w	#0x7fff,%d0
@@ -1038,14 +1040,26 @@ x_level3:
 	movea.l	bq_rd,%a0
 	jbsr	bltgo
 	lea	CUSTOM,%a1
-5:	tst.b	vbusy
+5:	tst.b	pal50			| a 50 Hz el juego sigue a 60 pasos: uno de cada cinco cuadros lleva dos
+	jbeq	1f
+	addq.b	#1,fase
+	cmpi.b	#5,fase
+	jbcs	1f
+	clr.b	fase
+	cmpi.b	#8,lag
+	jbcc	1f
+	addq.b	#1,lag
+1:	tst.b	vbusy
 	jbne	6f
 	tst.b	sndbusy			| no se entra al juego desde dentro del sonido
 	jbne	8f
 	tst.b	gram+0x906e
 	jbne	6f
 	st	vbusy
-	movem.l	(%sp)+,%d0-%d7/%a0-%a1
+	tst.b	lag			| hay otro paso detras: se dibuja ese
+	jbeq	1f
+	st	late
+1:	movem.l	(%sp)+,%d0-%d7/%a0-%a1
 	move.w	#0x2000,%sr
 	jmp	rom0+0x47c
 6:	cmpi.b	#8,lag			| la logica no ha acabado: queda un paso pendiente
@@ -1226,6 +1240,9 @@ fage:	.ds.w	4
 pace:	.ds.b	1
 bwait:	.ds.b	1
 pacing:	.ds.b	1
+	.globl	pal50
+pal50:	.ds.b	1
+fase:	.ds.b	1
 	.even
 bigmem:	.ds.b	1
 sndinit: .ds.b	1

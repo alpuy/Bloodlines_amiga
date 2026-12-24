@@ -2,7 +2,7 @@
 import sys;Z_=sys.argv[1];SEC=float(sys.argv[2]);OUT=sys.argv[3];TXT=sys.argv[4];sys.argv=['x','L','1','0','100']
 exec(open(__import__('os').path.dirname(__import__('os').path.abspath(__file__))+'/compare.py').read().split("if __name")[0])
 import wave,subprocess
-a=Amiga(fast=True);N=round(SEC*60);SR=44100
+a=Amiga(fast=True);N=round(SEC*HZ);SR=44100
 if Z_=='intro':
     load(a)
     while a.w(a.gb+0x109000)<1165:a.want=False;a.run()
@@ -13,13 +13,13 @@ else:
         elif a.w(a.gb+0x1090d0)>=4:break
         key(a,0x44,f%60<6);a.want=False;a.run()
     key(a,0x44,0)
-    for f in range(60):a.want=False;a.run()
-ff=subprocess.Popen(['ffmpeg','-y','-loglevel','error','-f','rawvideo','-pix_fmt','rgb24','-s','320x224','-r','60','-i','-','-c:v','ffv1',OUT+'.mkv'],stdin=subprocess.PIPE)
+    for f in range(HZ):a.want=False;a.run()
+ff=subprocess.Popen(['ffmpeg','-y','-loglevel','error','-f','rawvideo','-pix_fmt','rgb24','-s','320x224','-r',str(HZ),'-i','-','-c:v','ffv1',OUT+'.mkv'],stdin=subprocess.PIPE)
 a.keep=True;a.audio=[];s0=a.w('shown');p0=a.w('steps')
 for f in range(N):
     if Z_!='intro':
         t=f%150;key(a,0x4e,not 62<=t<88);key(a,0x31,20<=t<26 or 64<=t<70);key(a,0x32,100<=t<118);key(a,0x31,20<=t<26 or 64<=t<70 or 108<=t<114)
-    a.want=True;a.run();ff.stdin.write(np.ascontiguousarray(np.asarray(a.frame)[9:233,20:340]).tobytes())
+    a.want=True;a.run();ff.stdin.write(np.ascontiguousarray(np.asarray(a.frame)[OY:OY+224,20:340]).tobytes())
 ff.stdin.close();ff.wait()
 x=np.frombuffer(b''.join(a.audio),'<i2').reshape(-1,2).astype(float);n=int(SEC*SR);y=np.zeros((n,2))
 src=np.arange(n)*len(x)/n                            # el emulador va a 59,8 Hz: se ajusta a 60 exactos

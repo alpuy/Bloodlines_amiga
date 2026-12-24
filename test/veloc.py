@@ -6,4 +6,4 @@ for z in ZS:
     am_run(a,snap,z);s0,v0,h0,d0=a.w('steps'),a.w('vblcnt'),a.w('shown'),a.w('dropped')
     for i in range(90):key(a,0x4e,walk(a.w(a.gb+0x109000)));a.want=False;a.run()
     dv=(a.w('vblcnt')-v0)&0xffff
-    print('%2d img %5.1f pasos %5.1f desc %d crash %d'%(z,60*((a.w('shown')-h0)&0xffff)/dv,60*((a.w('steps')-s0)&0xffff)/dv,a.w('dropped')-d0,a.w('crashvec')),flush=True)
+    print('%2d img %5.1f pasos %5.1f desc %d crash %d'%(z,HZ*((a.w('shown')-h0)&0xffff)/dv,HZ*((a.w('steps')-s0)&0xffff)/dv,a.w('dropped')-d0,a.w('crashvec')),flush=True)

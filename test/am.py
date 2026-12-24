@@ -1,6 +1,7 @@
 # arnes de la A1200 (PUAE): arranca, inyecta el programa en RAM, lee memoria, perfila
 import sys,struct,os,subprocess;from lr import *
 import lr
+HZ=int(os.environ.get('HZ','50'))       # refresco del port: 50 o 60
 T=os.path.dirname(os.path.abspath(__file__));H=os.path.join(T,'..');B=os.environ.get('BUILD') or H+'/build'
 UAE=H+'/emu/libretro-uae/puae_libretro.so';GX=H+'/emu/Genesis-Plus-GX/genesis_plus_gx_libretro.so';SH=B+'/shots';os.makedirs(SH,exist_ok=True)
 OPT={'puae_model':b'A1200OG','puae_video_standard':b'NTSC','puae_cpu_compatibility':b'exact','puae_video_resolution':b'lores','puae_video_vresolution':b'single','puae_crop':b'disabled','puae_floppy_speed':b'0','puae_floppy_sound':b'100','puae_immediate_blits':b'false','puae_kickstart':b'auto','puae_sound_filter':b'off','puae_vkbd_transparency':b'0%','puae_statusbar':b'bottom','puae_use_whdload':b'disabled','puae_gfx_framerate':b'disabled'}

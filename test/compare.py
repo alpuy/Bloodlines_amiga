@@ -2,7 +2,7 @@
 import sys;from port import *
 from PIL import Image,ImageDraw
 Z=list(map(int,sys.argv[2].split())) if sys.argv[1]=='L' else list(range(*map(int,sys.argv[1:4])));T=[int(t) for t in (sys.argv[4] if len(sys.argv)>4 else '100').split(',')];mov=len(sys.argv)>5 and sys.argv[5]=='r'
-FAST=os.environ.get('FAST')=='1';OX,OY=int(os.environ.get('OX',20)),int(os.environ.get('OY',9))
+FAST=os.environ.get('FAST')=='1';OX,OY=int(os.environ.get('OX',20)),int(os.environ.get('OY',34 if os.environ.get('HZ','50')=='50' else 9))
 from lr import START,RIGHT,B as BB
 walk=lambda t:mov and (t//40)%4!=3
 def md_state():
@@ -37,7 +37,7 @@ def am_run(a,snap,ar):
         key(a,0x44,t is None and f%60<6);key(a,0x4e,t is not None and walk(t))
         w=[x for x in T if t is not None and t>=x+2 and x not in out];a.want=bool(w);a.run()
         if a.w('crashvec'):info.append('CRASH %x pc %x'%(a.w('crashvec'),a.l_('crashpc')));break
-        if w:out[w[0]]=Image.fromarray(a.frame).copy();v=max(1,(a.w('vblcnt')-v0)&0xffff);info.append('log %.0f img %.1f'%(60*(t-tp)/v,60*((a.w('shown')-s0)&0xffff)/v));tp=t;s0=a.w('shown');v0=a.w('vblcnt')
+        if w:out[w[0]]=Image.fromarray(a.frame).copy();v=max(1,(a.w('vblcnt')-v0)&0xffff);info.append('log %.0f img %.1f'%(HZ*(t-tp)/v,HZ*((a.w('shown')-s0)&0xffff)/v));tp=t;s0=a.w('shown');v0=a.w('vblcnt')
         if len(out)==len(T):break
     return out,info
 if __name__=='__main__':

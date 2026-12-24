@@ -14,9 +14,12 @@ El programa es un bloque que se mueve entero: juego (0), RAM del juego (0x100000
 
 ## Vídeo
 
-320x224 a 60 Hz, 8 planos: 4 para el plano A y 4 para el B. La paleta de 256 colores es una tabla de
+320x224 a 50 o 60 Hz, 8 planos: 4 para el plano A y 4 para el B. La paleta de 256 colores es una tabla de
 mezcla de los dos códigos de 4 bits, así que los sprites son BOBs que escriben códigos reservados.
 
+- La lógica va siempre a 60 pasos por segundo: a 50 Hz uno de cada cinco cuadros lleva dos pasos y solo se dibuja el segundo.
+  El modo está en la cabecera del cargador (desplazamiento 28). En PAL la imagen empieza en la línea 60 y cruza la 255:
+  `CWAIT` mete la espera intermedia, y si justo ahí se recargan punteros va entre medias de la recarga.
 - El scroll es un anillo de filas por plano, con copia limpia y triple búfer (doble sin fast): la CPU
   prepara una imagen mientras el blitter acaba la anterior. El copper cambia
   punteros, módulos y retardo por tramos.

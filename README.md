@@ -25,7 +25,7 @@ python3 tools/aplicar_parche.py mi_rom.zip salida
 
 ## Requisitos
 
-- Chipset AGA, 68020 o superior y 2 MB de chip RAM. Funciona en máquinas PAL (se pone a 60 Hz).
+- Chipset AGA, 68020 o superior y 2 MB de chip RAM. Va a 50 Hz (o a 60, se elige en el parcheador) sea cual sea la máquina; el juego corre igual de rápido.
 - 2 MB o más de memoria fast, que se detecta sola. Sin ella arranca, pero va a saltos.
 
 ## Controles
