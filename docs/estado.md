@@ -12,11 +12,12 @@ La máquina de referencia es una A1200 **con memoria fast**. Medido en las 60 zo
 
 | Con memoria fast | Zonas al máximo (47,5 o más) | A 60 Hz, al 95 % (57 o más) | Zonas a 40 o más |
 |---|---|---|---|
-| 68030 a 28 MHz | 47 de 60 | 44 de 60 (*) | 51 de 60 |
+| 68030 a 28 MHz | 49 de 60 | 46 de 60 | 52 de 60 |
 | 68020 a 14 MHz | 24 de 60 | 19 de 60 (*) | 29 de 60 |
 
 (*) A 60 Hz, medido antes de corregir las prioridades. Dibujar los primeros planos cuesta: con el 68020, la 1-1 baja de 32 a 13
-imágenes/s y la 3-1 de 36 a 27; con el 68030, la 3-9 de 39 a 29 y la 1-1 de 50 a 48.
+imágenes/s y la 3-1 de 36 a 27; con el 68030, la 3-9 de 39 a 34,
+la 4-8 de 19 a 16 y la 1-1 de 50 a 49. El 68020 no se ha vuelto a medir entero tras optimizar para el 68030.
 
 En las zonas pesadas no se gana: cada imagen cuesta unos 25 ms o más con cualquiera de los dos refrescos. A cambio, a 50 Hz
 el desplazamiento da un salto doble cada cinco cuadros. En una máquina PAL la música va un 0,9 % más lenta por su reloj.
@@ -49,6 +50,8 @@ Las caídas siguen matando, sin gastar vidas. Se desactiva al volver al título.
 ## Diferencias conocidas
 
 - 5-2: faltan los haces de luz diagonales; la sala se ve en penumbra uniforme.
+- FS-UAE: `accelerator=blizzard-1230-iv` sin la ROM de la tarjeta no da memoria fast; para probar un 68030 con fast,
+  `uae_cpu_model=68030 uae_cpu_24bit_addressing=false zorro_iii_memory=16384`.
 - Prioridades: resueltas con memoria fast (hierba y pilares de la 1-1, 5-1, 3-1, cadena de la 4-5, nubes de la 3-9). Sin fast,
   los primeros planos del fondo B siguen saliendo por detrás y faltan algunos objetos.
 - Sin fast, las pantallas completas (introducción, menús) usan 28 filas y pueden perder sprites o una franja de 8 líneas.

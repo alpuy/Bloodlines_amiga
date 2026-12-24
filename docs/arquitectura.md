@@ -49,6 +49,8 @@ Los sprites que pasan por detrás de decorado prioritario se dibujan una sola ve
 (`draw_lo`); solo sin fast se sigue pintando el decorado encima (`hicells`). Y `keep()` recuerda qué se dibujó en cada búfer:
 lo que se repite y no toca nada que cambie no se borra ni se repinta, o se repinta solo en las filas afectadas. Si no
 compensa, se desactiva sola un rato.
+Los sprites de las paletas 2 y 3 van al plano A (un blit) o al B (dos: hueco y dibujo). Al cargar una fase se prueba el A y
+se queda si el error de color, contando la paleta entera, no se nota.
 La copia de la ROM en chip no se puede quitar: el juego lee datos con punteros sin reubicar, además de las voces.
 
 ## Arranque

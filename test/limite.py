@@ -6,7 +6,7 @@ a=Amiga(fast=True);snap=am_menu(a);S=a.syms
 y=sorted((v,k) for k,v in S.items() if a.gb+0x122000<=v<a.gb+0x160000 and not k.startswith('.L'));A=[v for v,k in y]
 SND={'opgen','opfb','mixv','synth','wave','level','env','per','snd120','params','pcm_play','pcm_stop','x_level6','sound_init','ymw'}
 for z in ZS:
-    am_run(a,snap,z);NB=1+max([0]+[int(k[4:]) for k in S if k.startswith('nada')])
+    am_run(a,snap,z);NB=1+max([0]+[int(k[4:]) for k in S if k.startswith('nada') and k[4:].isdigit()])
     a.prof_on.value=1;a.want=False;a.run()
     a.prof[:]=0;s0,v0,h0=a.w('steps'),a.w('vblcnt'),a.w('shown');B_=[];ls=a.w('frame')
     for i in range(90):
