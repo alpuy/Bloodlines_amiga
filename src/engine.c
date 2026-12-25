@@ -15,7 +15,7 @@ extern void run_hint(void),flush_code(void);
 #define NI __attribute__((noinline))
 #define BPR 112
 #define ROWB (BPR*4)
-extern u8 pal50; static u16 vtop;    /* primera linea de barrido: 30 en NTSC, 60 en PAL */
+extern u8 pal50,medop,medio; extern volatile u8 gracia; extern volatile u16 reten,ultimo; static u16 vtop;    /* primera linea de barrido: 30 en NTSC, 60 en PAL */
 #define NOTAG 0x07ff
 #define MARK0 15
 #define MARK1 14
@@ -677,12 +677,15 @@ static NI void keep(u32 ncr_,struct rect**old,u32*no,int full){
     for(u32 P=0;P<2;P++){ u32 b=255; for(u32 i=0;i<nsg[P];i++)if(sg[P][i].S>>3<b)b=sg[P][i].S>>3; kb[P]=8+(b&~1u); }
     for(u32 i=0;i<on;i++)O[i].keep=0;
     if(ok)for(u32 r=0;r<60;r++)dm[0][r]=dm[1][r]=0;
+    static u16 hd[64],nx[801];                   /* los de antes, por direccion de destino y en orden */
+    #define HD(d) (((d)>>1^(d)>>7)&63)
+    if(ok){ for(u32 i=0;i<64;i++)hd[i]=0xffff; for(u32 k=on;k--;){ u32 h=HD(O[k].d); nx[k]=hd[h]; hd[h]=k; } }
     struct lg*l=L; const struct node*q=dq;
     for(u32 i=0;i<n;i++,l++,q++){
         l->d=q->d;l->a=q->a;l->b=q->b;l->con=q->con;l->wm=q->wm;l->size=q->size;l->nor=q->pad!=0;l->keep=0;
         u32 d=q->d-lo0,P=0; if(d>=HL*ROWB){ d=q->d-lo1;P=1; } struct box b; boxof(&b,d,q->size); l->P=P;l->r0=b.y0>>KR;l->r1=(b.y1-1)>>KR;l->x0=b.x0;l->x1=b.x1;l->cm=kmask(P,b.x0,b.x1);
         if(!ok)continue;
-        for(u32 k=j,e=j+24<on?j+24:on;k<e;k++){ const struct lg*o=&O[k]; if(o->d==l->d&&o->size==l->size&&o->a==l->a&&o->b==l->b&&o->con==l->con&&o->wm==l->wm){
+        for(u32 k=hd[HD(l->d)],e=j+24;k<e;k=nx[k]){ if(k<j)continue; const struct lg*o=&O[k]; if(o->d==l->d&&o->size==l->size&&o->a==l->a&&o->b==l->b&&o->con==l->con&&o->wm==l->wm){
                 u32 z=0; for(u32 g=0;g<3;g++){ u32 f=(frame-g)&3; if((l->b>=alo[f]&&l->b<ahi[f])||(l->a>=alo[f]&&l->a<ahi[f]))z=1; }
                 if(!z){ l->keep=1;l->old=k;O[k].keep=1;l->a0=255;l->a1=0;l->ax=0;any++; } j=k+1; break; } }
         if(!l->keep)for(u32 r=l->r0;r<=l->r1;r++)dm[P][r]|=l->cm; }
@@ -691,12 +694,14 @@ static NI void keep(u32 ncr_,struct rect**old,u32*no,int full){
     if(any){
         for(u32 i=0;i<on;i++)if(!O[i].keep){ u32 m=kmask(O[i].P,O[i].x0,O[i].x1); for(u32 r=O[i].r0;r<=O[i].r1;r++)dm[O[i].P][r]|=m; }
         for(u32 i=0;i<ncr_;i++){ struct box b; boxof(&b,cr[i].off,cr[i].size); u32 m=kmask(cr[i].P,b.x0,b.x1); for(u32 r=b.y0>>KR;r<=(b.y1-1)>>KR;r++)dm[cr[i].P][r]|=m; }
-        for(int ch=1;ch;){ ch=0; l=L; for(u32 i=0;i<n;i++,l++)if(l->keep&&l->keep<3){       /* crece hasta que lo repintado no toque nada mas */
+        #define FILAS(a,b) (((2u<<((b)>>1))-1)&~((1u<<((a)>>1))-1))
+        u32 v0=~0u,v1=~0u;                          /* filas (de dos en dos) cambiadas en la pasada anterior o en esta: lo demas no hace falta mirarlo */
+        for(int ch=1;ch;){ ch=0; u32 w0=0,w1=0; l=L; for(u32 i=0;i<n;i++,l++)if(l->keep&&l->keep<3&&((l->P?v1|w1:v0|w0)&FILAS(l->r0,l->r1))){       /* crece hasta que lo repintado no toque nada mas */
                 u32 h=0,cm=l->cm,*c=dm[l->P],r=l->r0,e=l->r1; while(r<=e&&!(c[r]&cm))r++; if(r>e)continue; while(!(c[e]&cm))e--;
                 for(u32 k=r;k<=e;k++)h|=c[k]&cm;
                 u32 x=31-__builtin_clz(h); if(l->a0<r)r=l->a0; if(l->a1>e)e=l->a1; if(l->ax>x)x=l->ax;
                 if(r==l->a0&&e==l->a1&&x==l->ax)continue;
-                l->a0=r;l->a1=e;l->ax=x;ch=1; u32 m=cm&((2u<<x)-1); if(r==l->r0&&e==l->r1&&m==cm)l->keep=3; for(;r<=e;r++)c[r]|=m; } }
+                l->a0=r;l->a1=e;l->ax=x; u32 m=cm&((2u<<x)-1),nv=0; if(r==l->r0&&e==l->r1&&m==cm)l->keep=3; for(;r<=e;r++)if(m&~c[r]){ c[r]|=m; nv|=1u<<(r>>1); } if(nv){ ch=1; if(l->P)w1|=nv; else w0|=nv; } } v0=w0;v1=w1; }
         struct node*w=dq; l=L;
         for(u32 i=0;i<n;i++,l++){ struct node*g=dq+i; if(l->keep&&l->a0==255){gana+=2;continue;}
             if(w!=g)*w=*g;
@@ -812,7 +817,7 @@ COLD static u8*pools(u8*p){                      /* listas y caches: en fast si 
     nrect=F?1000:80; for(u32 i=0;i<2*(NB+1);i++){ if(!F&&i>>1>1&&i>>1<NB)continue; sr[i>>1][i&1]=(void*)p;p+=(nrect+232)*sizeof(struct rect); }
     n=F?1024:64; ntcm=n-1; tcache=(void*)p; for(u32 i=0;i<n;i++)tcache[i].src=0; p+=n*sizeof(struct tcent);
     return p; }
-COLD static void layout(void){ nb=bigmem&&ytop?3:2; nc=nb>2?NC:2; cb=0; pacing=nb>2?120:0; back=cur=0;                   /* reparte la memoria chip segun haya marcador o no */
+COLD static void layout(void){ nb=bigmem&&ytop?3:2; nc=nb>2?NC:2; cb=0; medio=medop&&nb>2; reten=2; ultimo=vblcnt-2; pacing=nb>2?120:0; back=cur=0;                   /* reparte la memoria chip segun haya marcador o no */
     Hc=ytop?26:bigmem?29:28; HL=Hc*8; u8*p=(u8*)(((u32)chiplo+15)&~7); u32 sz=HL*ROWB;
     for(u32 i=0;i<nc;i++){cop[i]=p;p+=COPB;} copblank=p;p+=64; ones=p;p+=48; hud=p;p+=48*4*32;
     p+=64; for(u32 P=0;P<2;P++){ clean[P]=p;p+=sz; for(u32 i=0;i<nb;i++){buf[P][i]=p;p+=sz;} }
@@ -837,7 +842,7 @@ static void reset_planes(void){
     if(!(w&3))nfull=nb;                          /* el trabajo se hace en un bufer de dibujo */
     if(w&4){ for(u32 r=0;r<4;r++)for(u32 c=0;c<40;c++)wtag[r][c]=NOTAG; hudo=0; }
     for(u32 n=w==7?2:1;n--;){                    /* pantalla nueva: el reparto de sprites necesita los colores de esta, no de la anterior */
-    if(w==7){ u32 z=*(volatile u16*)(gram+0xfb2a); enA[2]=enA[3]=0; sdst[1]=bigmem&&!SUELTA&&z==25?2:1; }      /* 2-6: los zombis son de la paleta 1. En las demas no se gana o se pierde color */
+    if(w==7){ reten=2;gracia=60; u32 z=*(volatile u16*)(gram+0xfb2a); enA[2]=enA[3]=0; sdst[1]=bigmem&&!SUELTA&&z==25?2:1; }      /* 2-6: los zombis son de la paleta 1. En las demas no se gana o se pierde color */
     if(w&3)for(u32 p=2;p<4;p++)if(!enA[p]){ u32 A=have[0][p]&0xfffe,B=have[1][p]&0xfffe; if(A|B)sdst[p]=(B&&(!A||(B&~A)))&&!(A&~B)?3:A?2:3; }
     for(u32 P=0;P<3;P++)if(w>>P&1){ recode_plane(P,buf[w&1?0:1][back]); tcep[P]++; lastrec[P]=vblcnt; errbase[P]=colerr(P); } }
     if(w==7&&bigmem&&!SUELTA)for(u32 p=2;p<4;p++)if(sdst[p]==3){      /* en el plano A los sprites cuestan la mitad: van alli si los colores aguantan */
@@ -896,7 +901,7 @@ void render(void){
     if(wantreset_==1&&luz)lzn=1;
     segs(0); if(++cur>=nb)cur=0;
     if(luz){ luzseg(lzn); if(lzn)nfull=nb; } else segs(1);
-    { u32 z=*(volatile u16*)(gram+0xfb2a); pres=z-41<13&&!SUELTA&&!nfull?presu:65535; } cells(0); if(!luz)cells(1); else ncr[cur][1]=0; if(tqm)tflush();
+    { u32 z=*(volatile u16*)(gram+0xfb2a); pres=(z-41<13||z==24)&&!SUELTA&&!nfull?presu:65535; } cells(0); if(!luz)cells(1); else ncr[cur][1]=0; if(tqm)tflush();
     anyhi[0]=anyhi[1]=0;
     for(u32 P=0;P<2;P++){ u32 h=0; for(u32 r=Hc;r--;)h=h<<1|(rowhi[P][r]&&cvis[P][r]); hirows[P]=h; anyhi[P]=h!=0; }
     u8*D[2]={buf[0][back],buf[1][back]}; u32 ncc=0; alo[frame&3]=~0u;ahi[frame&3]=0;

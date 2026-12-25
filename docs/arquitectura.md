@@ -20,6 +20,8 @@ mezcla de los dos códigos de 4 bits, así que los sprites son BOBs que escriben
 - La lógica va siempre a 60 pasos por segundo: a 50 Hz uno de cada cinco cuadros lleva dos pasos y solo se dibuja el segundo.
   El modo está en la cabecera del cargador (desplazamiento 28). En PAL la imagen empieza en la línea 60 y cruza la 255:
   `CWAIT` mete la espera intermedia, y si justo ahí se recargan punteros va entre medias de la recarga.
+- Modo de 25/30 fijas (bit 1 de la misma cabecera, `medio`, solo con triple búfer): se dibujan los pasos de los cuadros pares y cada
+  imagen se enseña a un retardo constante de su paso (`reten`, de 2 a 4 cuadros; crece si alguna llega tarde y vuelve a 2 al cargar).
 - El scroll es un anillo de filas por plano, con copia limpia y triple búfer (doble sin fast): la CPU
   prepara una imagen mientras el blitter acaba la anterior. El copper cambia
   punteros, módulos y retardo por tramos.

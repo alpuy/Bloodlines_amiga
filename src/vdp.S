@@ -6,7 +6,7 @@
 	.equ CUSTOM,0xdff000
 	.text
 	.globl _start
-| entrada: d0 = CPU (2,3,4,6)  a0,a1 = chip libre [desde,hasta)  d1: bit 0 = bloque en fast con 512 KB libres tras _end, bit 1 = 50 Hz
+| entrada: d0 = CPU (2,3,4,6)  a0,a1 = chip libre [desde,hasta)  d1: bit 0 = bloque en fast con 512 KB libres tras _end, bit 1 = 50 Hz, bit 2 = mitad de imagenes
 _start:
 	move.w	#0x2700,%sr
 	lea	gram+0xff00,%sp
@@ -20,6 +20,8 @@ _start:
 	move.b	%d0,cputype
 	bclr	#1,%d1
 	sne	pal50
+	bclr	#2,%d1
+	sne	medop
 	move.b	%d1,bigmem
 	lea	gram,%a2
 	move.w	#0x7fff,%d0
@@ -49,6 +51,7 @@ _start:
 	jsr	rom0+0xa98
 	jsr	rom0+0xb50
 	jmp	rom0+0x360
+	.skip	6
 
 | ------------------------------------------------ puerto de control del VDP
 | d0.w valor. Conserva todo.
@@ -1012,7 +1015,28 @@ x_level3:
 	addq.w	#1,vblcnt
 	tst.b	nflip			| imagen nueva lista? (cola de hasta tres)
 	jbeq	5f
-	tst.b	fdone
+	tst.b	medio
+	jbeq	11f
+	tst.b	gracia
+	jbeq	13f
+	subq.b	#1,gracia
+13:	tst.b	fdone			| 25/30 fijas: cada imagen se ensena a un retardo constante de su paso
+	jbeq	5f
+	move.w	vblcnt,%d1
+	sub.w	fage,%d1
+	cmp.w	reten,%d1
+	jbeq	9f
+	jblt	5f
+	tst.b	gracia			| pantalla recien cargada: aun no cuenta
+	jbne	9f
+	cmpi.w	#8,%d1			| llego tarde: el retardo crece (hasta 4) y ya no se nota. Una carga no cuenta
+	jbgt	9f
+	cmpi.w	#4,%d1
+	jble	12f
+	moveq	#4,%d1
+12:	move.w	%d1,reten
+	jbra	9f
+11:	tst.b	fdone
 	jbne	8f
 	move.b	pacing,pace		| no llega a tiempo: durante un rato se trabaja con dos cuadros de margen
 	jbra	5f
@@ -1034,6 +1058,7 @@ x_level3:
 	clr.b	fdone+2
 	subq.b	#1,nflip
 	addq.w	#1,shown
+	move.w	vblcnt,cuando		| solo para medir
 	tst.b	bwait
 	jbeq	5f
 	clr.b	bwait
@@ -1113,6 +1138,8 @@ x_commit_hook:
 	jsr	rom0+0xafa6
 	movem.l	%d0-%d7/%a0-%a6,-(%sp)
 	addq.w	#1,steps
+	tst.b	medio
+	jbne	10f
 	tst.b	late
 	jbeq	1f
 	clr.b	late
@@ -1127,6 +1154,28 @@ x_commit_hook:
 2:	movem.l	(%sp)+,%d0-%d7/%a0-%a6
 	clr.b	vbusy
 	rts
+| 25/30 fijas: solo se dibujan los pasos de los cuadros pares
+10:	clr.b	late
+	moveq	#0,%d1
+	move.w	#0x2700,%sr
+	move.w	vblcnt,%d0
+	move.b	lag,%d1
+	move.w	#0x2000,%sr
+	sub.w	%d1,%d0			| cuadro al que corresponde este paso
+	btst	#0,%d0
+	jbne	2b
+	move.w	%d0,%d2
+	sub.w	ultimo,%d2
+	jble	2b			| a 50 Hz un cuadro puede llevar dos pasos: ya se dibujo
+	cmpi.w	#3,%d1			| demasiado atras: se salta
+	jbcs	12f
+	addq.b	#1,skipd
+	cmpi.b	#4,skipd
+	jbcs	2b
+12:	move.w	%d0,ultimo
+	move.w	%d0,stepv
+	jbra	1b
+	.skip	6			| que el codigo de detras conserve su alineacion: el 68030 lo nota
 
 | ------------------------------------------------ teclado
 x_level2:
@@ -1271,7 +1320,15 @@ fage:	.ds.w	4
 pace:	.ds.b	1
 bwait:	.ds.b	1
 pacing:	.ds.b	1
-	.globl	pal50,truco
+	.globl	pal50,truco,medop,medio,reten,ultimo,cuando
+cuando:	.ds.w	1
+reten:	.ds.w	1
+ultimo:	.ds.w	1
+medop:	.ds.b	1
+medio:	.ds.b	1
+	.globl	gracia
+gracia:	.ds.b	1
+	.even
 truco:	.ds.b	2
 pal50:	.ds.b	1
 fase:	.ds.b	1

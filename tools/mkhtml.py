@@ -11,6 +11,7 @@ fieldset{border:0;padding:0;margin:1.5rem 0}fieldset label{display:block;padding
 <p>Elige tu ROM de Mega Drive (USA; ZIP, BIN, MD o GEN). La conversión se hace aquí mismo: nada sale de tu equipo.</p>
 <fieldset><legend>Resultado</legend><label><input type="radio" name="t" value="adf" checked> Disquete ADF autoarrancable</label><label><input type="radio" name="t" value="hd"> ZIP con el ejecutable para disco duro</label></fieldset>
 <fieldset><legend>Refresco de pantalla (el juego va a la misma velocidad)</legend><label><input type="radio" name="z" value="1" checked> 50 Hz (PAL): más fases van al máximo de imágenes</label><label><input type="radio" name="z" value="0"> 60 Hz (NTSC): desplazamiento más regular, como el original</label></fieldset>
+<fieldset><legend>Imágenes por segundo (con memoria fast)</legend><label><input type="radio" name="m" value="0" checked> Las máximas: hasta 50 o 60, varían según la fase</label><label><input type="radio" name="m" value="2"> Estables: 25 fijas a 50 Hz, 30 fijas a 60 Hz</label></fieldset>
 <label class="d" id="d">Suelta aquí la ROM o elígela<br><input type="file" id="f"></label><p id="m" role="status"></p>
 <small>Necesita un Amiga AGA con 68020 o superior y 2 MB de chip RAM. Con 2 MB o más de memoria fast va bastante más fluido.</small>
 <script>
@@ -35,7 +36,7 @@ const lit=i-a,d=F[i];o[w++]=Math.min(lit,15)<<4|Math.min(L-4,15);if(lit>=15)ext(
 const lit=n-a;o[w++]=Math.min(lit,15)<<4;if(lit>=15)ext(lit-15);o.set(s.subarray(a),w);return o.slice(0,w+lit)}
 function monta(r,hd){const v=new DataView(r.buffer),t=[0,1,2,3,4,5].map(i=>v.getUint32(r.length-24+i*4));let p=0;const[prog,port,rel,ld,boot]=t.slice(0,5).map(n=>r.slice(p,p+=n));
 const c1=lz4(prog),c2=lz4(port),h=[ld.length];h.push(h[0]+c1.length);h.push(h[1]+c2.length);const tot=(h[2]+rel.length+3)&~3;if(tot>0xff000)throw Error('La imagen no cabe.');
-const im=new Uint8Array(tot),q=new DataView(im.buffer);im.set(ld);im.set(c1,h[0]);im.set(c2,h[1]);im.set(rel,h[2]);[...h,tot,port.length,t[5]].forEach((x,i)=>q.setUint32(4+i*4,x));q.setUint32(28,+document.querySelector('input[name=z]:checked').value);
+const im=new Uint8Array(tot),q=new DataView(im.buffer);im.set(ld);im.set(c1,h[0]);im.set(c2,h[1]);im.set(rel,h[2]);[...h,tot,port.length,t[5]].forEach((x,i)=>q.setUint32(4+i*4,x));q.setUint32(28,+document.querySelector('input[name=z]:checked').value|+document.querySelector('input[name=m]:checked').value);
 if(hd){const e=new Uint8Array(tot+36),x=new DataView(e.buffer);[0x3f3,0,1,0,0,tot/4,0x3e9,tot/4].forEach((y,i)=>x.setUint32(i*4,y));e.set(im,32);x.setUint32(tot+32,0x3f2);return e}
 if(tot+1024>901120)throw Error('No cabe en el disquete.');const d=new Uint8Array(901120),x=new DataView(d.buffer);d.set(boot);d.set(im,1024);x.setUint32(16,tot);x.setUint32(4,0);let s=0;for(let i=0;i<256;i++){s+=x.getUint32(i*4);if(s>0xffffffff)s=s-4294967296+1}x.setUint32(4,(~s)>>>0);return d}
 function zip(fs){const E=[],D=[];let o=0;const h=(sig,ex,n,d,tail)=>{const v=new DataView(new ArrayBuffer(ex)),L=(p,x)=>v.setUint32(p,x,true),S=(p,x)=>v.setUint16(p,x,true),k=ex===46?2:0;L(0,sig);S(4,20);if(k)S(6,20);

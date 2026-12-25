@@ -12,7 +12,7 @@ hdr:	.long	0	| 4  bloque LZ4 del juego -> 0
 	.long	0	| 16 tamano total (multiplo de 4)
 	.long	0	| 20 tamano del motor
 	.long	0	| 24 fin de la BSS del motor
-	.long	1	| 28 refresco: 1 = 50 Hz, 0 = 60 Hz (lo elige el parcheador)
+	.long	1	| 28 refresco: bit 0 = 50 Hz (si no, 60), bit 1 = mitad de imagenes, 25 o 30 (lo elige el parcheador)
 	.set	C1,4
 	.set	C2,8
 	.set	RL,12
@@ -140,7 +140,8 @@ mover:	move.l	%a1,%d7			| d7 = nuevo _start
 movend:
 | ------------------------------------------------ ya arriba: a4=_start d5=cpu d6=base fast
 stage2:	movea.l	%a4,%sp			| la pila crece hacia el hueco libre
-	move.l	HZ(%a4),%d0
+	moveq	#1,%d0
+	and.l	HZ(%a4),%d0
 	lsl.w	#5,%d0
 	move.w	%d0,0x1dc(%a5)		| BEAMCON0: PAL o NTSC, sea cual sea la maquina
 	movea.l	%a4,%a0
@@ -203,9 +204,12 @@ stage2:	movea.l	%a4,%sp			| la pila crece hacia el hueco libre
 	move.l	#0x100000,%d0
 	moveq	#1,%d1
 8:	movea.l	%d0,%a0
-	tst.l	HZ(%a4)
+	btst	#0,HZ+3(%a4)
 	beq.s	7f
 	addq.l	#2,%d1
+7:	btst	#1,HZ+3(%a4)
+	beq.s	7f
+	addq.l	#4,%d1
 7:
 	lea	0x1ffd00,%a1
 	movea.l	%d6,%a2
