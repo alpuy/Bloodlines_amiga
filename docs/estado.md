@@ -12,7 +12,7 @@ La máquina de referencia es una A1200 **con memoria fast**. Medido en las 60 zo
 
 | Con memoria fast | Zonas al máximo (47,5 o más) | A 60 Hz, al 95 % (57 o más) | Zonas a 40 o más |
 |---|---|---|---|
-| 68030 a 28 MHz | 51 de 60 | 44 de 60 | 54 de 60 |
+| 68030 a 28 MHz | 51 de 60 | 46 de 60 | 54 de 60 |
 | 68020 a 14 MHz | 24 de 60 | 19 de 60 (*) | 29 de 60 |
 
 (*) A 60 Hz, medido antes de corregir las prioridades. Dibujar los primeros planos cuesta: con el 68020, la 1-1 baja de 32 a 13
@@ -22,10 +22,13 @@ y la 1-1 de 50 a 49. El 68020 no se ha vuelto a medir entero tras optimizar para
 Con el 68030 a 50 Hz la 4-8 da ahora 24 imágenes/s y las otras zonas de engranajes de 38 a 49, porque el giro se reparte:
 como mucho unas 160 celdas animadas por imagen (`presu`, solo zonas 41 a 53). A cambio, algún diente sale cortado un instante.
 Andando por las demás zonas nunca cambian más de 160 celdas de golpe, así que allí no serviría.
-Los sprites contiguos que forman siempre la misma figura (hasta 32x64) se componen en uno (`unir`): de 1 a 5 imágenes/s
+Los sprites contiguos que forman siempre la misma figura (hasta 64x64) se componen en uno (`unir`): de 1 a 5 imágenes/s
 más en unas seis zonas, hasta 2 menos en alguna otra.
 La 5-2 pasa de 33 a 50 imágenes/s (60 a 60 Hz): su plano B solo lleva los haces, inclinados línea a línea. Se pintan ya
 inclinados en un bitplano (`luzseg`) y queda un tramo de scroll en vez de 190.
+La 2-7 pasa de unas 31 a 34 imágenes/s (29 a 33 a 60 Hz): el blitter está ocupado casi todo el tiempo con más de 50 sprites en
+los dos planos. `keep()` mira ahora los cambios por palabras y de 4 en 4 líneas, y repinta menos. Al recortar a lo ancho un
+dibujo desplazado hay que borrar en la última palabra los bits que saldrían (A se enmascara antes de desplazar).
 Prioridad del blitter sobre la CPU (BLTPRI): probada, empeora mucho (49 a 36 zonas al máximo).
 
 En las zonas pesadas no se gana: cada imagen cuesta unos 25 ms o más con cualquiera de los dos refrescos. A cambio, a 50 Hz

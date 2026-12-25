@@ -462,33 +462,49 @@ static NI struct bob*spr_bob(const struct spr*s){
         if(ncode[X]>=CAP(X)&&ncode[Y]+2<CAP(Y)){ u32 m=0; for(u32 i=0;i<n;i++)m|=tmask((t+i)&0x7ff); if(m&~(u32)have[X][p]&0xfffe)cls=sdst[p]=Y+2; } }   /* al plano con codigos libres */
     struct bob*b=bob_get(s->a&0x7ff,s->sz|(s->a>>7&0x30)|p<<6,cls);
     if(b){ q->a=s->a;q->sz=s->sz;q->b=b;q->src=b->src;q->at=b->attr;q->ver=gver; } return b; }
-/* sprites contiguos que forman siempre la misma figura (hasta 32x64): se dibujan como uno. Se componen tras repetirse 8 veces: antes no compensa */
+/* sprites contiguos que forman siempre la misma figura (hasta 64x64): se dibujan como uno. Se componen tras repetirse 8 veces: antes no compensa */
 #define NFIG 128
 static struct fig { u32 k[8]; u8 n,vez; struct bob*b; u32 id; } *fig; static struct spr sf[160]; static u16 nsf;
 static inline struct bob*bobde(const struct spr*s){ return s->j?s->f:spr_bob(s); }
 static NI struct bob*compone(const struct spr*p,u32 n,s32 X,s32 Y,u32 W,u32 H){      /* de atras adelante; datos: mascara, imagen y, en la clase 1, otra imagen */
-    u32 ww=W>16?2:1,rb=ww*2,cls=p->f->cls,ns=cls==1?3:2,msz=rb*4*H; struct bob*o=bob_new(msz*ns); if(!o)return 0;
+    u32 ww=(W+15)>>4,rb=ww*2,cls=p->f->cls,ns=cls==1?3:2,msz=rb*4*H; struct bob*o=bob_new(msz*ns); if(!o)return 0;
     o->src=3;o->attr=0x7fff;o->fr=frame;o->ww=ww;o->cls=cls;o->msz=msz;o->lx=0; u32*z=(u32*)o->d; for(u32 i=msz*ns/4;i--;)*z++=0;
     u32 y0=H,y1=0;
     for(p+=n;n--;){ p--; const struct bob*b=p->f; if(!b->th)continue; s32 dx=p->x+b->lx-X; u32 dy=p->y+b->ty-Y; if(dy<y0)y0=dy; if(dy+b->th>y1)y1=dy+b->th;
         u32 pb_=b->ww*2; const u8*m=b->d+(u32)b->ty*pb_*4; u8*d=o->d+dy*rb*4;
+        if(ww>2){ for(u32 l=(u32)b->th*4;l--;m+=pb_,d+=rb){ u32 M=b->ww==2?*(const u32*)m:(u32)*(const u16*)m<<16; if(!M)continue;
+                #define PAR(v,h_,l_) u32 h_=dx<32?(v)>>dx:0,l_=dx==0?0:dx<32?(v)<<(32-dx):(v)>>(dx-32)
+                PAR(M,mh,ml);
+                for(u32 q=1;q<ns;q++){ const u8*i_=m+q*b->msz; u8*e=d+q*msz; u32 v=b->ww==2?*(const u32*)i_:(u32)*(const u16*)i_<<16; PAR(v,vh,vl);
+                    *(u32*)e=(*(u32*)e&~mh)|vh; u16*t=(u16*)(e+4); t[0]=(t[0]&~(ml>>16))|vl>>16; if(ww==4)t[1]=(t[1]&~ml)|vl; }
+                *(u32*)d|=mh; u16*t=(u16*)(d+4); t[0]|=ml>>16; if(ww==4)t[1]|=ml; }
+            continue; }
         for(u32 l=(u32)b->th*4;l--;m+=pb_,d+=rb){ u32 M=b->ww==2?*(const u32*)m:(u32)*(const u16*)m<<16; if(!M)continue; M>>=dx;
             for(u32 q=1;q<ns;q++){ const u8*i_=m+q*b->msz; u8*e=d+q*msz; u32 v=(b->ww==2?*(const u32*)i_:(u32)*(const u16*)i_<<16)>>dx; if(ww==2)*(u32*)e=(*(u32*)e&~M)|v; else *(u16*)e=(*(u16*)e&~(M>>16))|v>>16; }
             if(ww==2)*(u32*)d|=M; else *(u16*)d|=M>>16; } }
     if(y1<y0)y0=y1=0; o->ty=y0;o->th=y1-y0; return o; }
-static NI void unir(void){
+static int conpri(s32 Y,s32 h){               /* hay decorado prioritario en esas filas? */
+    u32 t=0; for(u32 P=0;P<2;P++)if(anyhi[P])for(u32 i=0;i<nsg[P];i++){ const struct seg*g=&sg[P][i]; s32 a=Y>g->y0?Y:g->y0,e=Y+h<g->y1?Y+h:g->y1; if(a>=e)continue;
+        u32 l0=(g->line+a-g->y0)>>3,l1=(g->line+e-1-g->y0)>>3; t|=hirows[P]>>l0&((2u<<(l1-l0))-1); }
+    return t!=0; }
+static int ancho(const struct spr*s,s32 x0,s32 y0,s32 x1,s32 y1){      /* los recortes solo saben de 32 de ancho: mas, solo si no hay nada delante */
+    if((s->a&0x8000)||nsg[0]+nsg[1]>=8||conpri(y0,y1-y0))return 0;
+    for(u32 i=0;i<nsl;i++){ const struct spr*o=&sl[i]; if((o->a&0x8000)&&o->x<x1&&o->y<y1&&o->x+o->w>x0&&o->y+o->h>y0)return 0; }
+    return 1; }
+u16 uvez=8;
+static NI void unir(int rec){
     nsf=0; for(u32 i=0;i<nsl;i++){ sl[i].f=spr_bob(&sl[i]); sl[i].j=1; }
     #define COST(w,h) (((((u32)(w)+15)>>4)+1)*(h))
     for(u32 i=0;i<nsl;){ const struct spr*s=&sl[i]; if(!s->f){i++;continue;}
         s32 x0=s->x,y0=s->y,x1=x0+s->w,y1=y0+s->h; u32 c=COST(s->w,s->h),j=i+1,h=s->f->id;
         for(;j<nsl&&j-i<8;j++){ const struct spr*o=&sl[j]; if((o->a^s->a)>>13||!o->f||o->f->cls!=s->f->cls||o->c0!=s->c0||o->c1!=s->c1)break;
-            s32 X0=o->x<x0?o->x:x0,Y0=o->y<y0?o->y:y0,X1=o->x+o->w>x1?o->x+o->w:x1,Y1=o->y+o->h>y1?o->y+o->h:y1; if(X1-X0>32||Y1-Y0>64)break;
-            u32 c2=COST(X1-X0,Y1-Y0); if(c2>c+COST(o->w,o->h)+16)break; x0=X0;y0=Y0;x1=X1;y1=Y1;c=c2; }
+            s32 X0=o->x<x0?o->x:x0,Y0=o->y<y0?o->y:y0,X1=o->x+o->w>x1?o->x+o->w:x1,Y1=o->y+o->h>y1?o->y+o->h:y1; if(X1-X0>64||Y1-Y0>64)break;
+            u32 c2=COST(X1-X0,Y1-Y0); if(c2>c+COST(o->w,o->h)+16)break; if(X1-X0>32&&rec&&!ancho(s,X0,Y0,X1,Y1))break; x0=X0;y0=Y0;x1=X1;y1=Y1;c=c2; }
         if(j-i>1){ u32 n=j-i,k[8]; for(u32 q=0;q<n;q++){ const struct spr*o=&sl[i+q]; k[q]=o->f->id<<12^(u32)(o->x-x0)<<6^(u32)(o->y-y0); h=(h<<5|h>>27)^k[q]; }
             struct fig*g=&fig[(h^h>>7^h>>14^h>>21)&(NFIG-1)]; int ok=g->n==n; for(u32 q=0;ok&&q<n;q++)ok=g->k[q]==k[q];
             if(!ok){ g->n=n; for(u32 q=0;q<n;q++)g->k[q]=k[q]; g->b=0; g->vez=0; }
             else { if(g->b&&(g->b->src!=3||g->b->id!=g->id))g->b=0;
-                if(g->vez<255)g->vez++; if(!g->b&&g->vez>=8&&(g->b=compone(&sl[i],n,x0,y0,x1-x0,y1-y0)))g->id=g->b->id; }
+                if(g->vez<255)g->vez++; if(!g->b&&g->vez>=uvez&&(g->b=compone(&sl[i],n,x0,y0,x1-x0,y1-y0)))g->id=g->b->id; }
             if(g->b){ g->b->fr=frame; struct spr*d=&sf[nsf++]; *d=*s; d->x=x0;d->y=y0;d->w=x1-x0;d->h=y1-y0;d->f=g->b; i=j; continue; } }
         while(i<j)sf[nsf++]=sl[i++]; } }
 static void draw_spr(const struct spr*s){ struct bob*b=bobde(s); if(b)bob_draw(b,s->x,s->y,s->c0,s->c1); }
@@ -572,9 +588,8 @@ static int samemask(const struct bob*o,const u32*M){
 static NI void draw_lo(const struct spr*s,int df){
     struct bob*b=bobde(s); if(!b)return; if(!b->th)return;
     s32 X=s->x+b->lx,Y=s->y+b->ty;
-    if(!df&&nsg[0]+nsg[1]<8){ u32 t=0; for(u32 P=0;P<2;P++)if(anyhi[P])for(u32 i=0;i<nsg[P];i++){ const struct seg*g=&sg[P][i]; s32 a=Y>g->y0?Y:g->y0,e=Y+b->th<g->y1?Y+b->th:g->y1; if(a>=e)continue;
-            u32 l0=(g->line+a-g->y0)>>3,l1=(g->line+e-1-g->y0)>>3; t|=hirows[P]>>l0&((2u<<(l1-l0))-1); }
-        if(!t){ bob_draw(b,s->x,s->y,s->c0,s->c1); return; } }                     /* sin decorado prioritario en esas filas */
+    if(!df&&nsg[0]+nsg[1]<8){
+        if(!conpri(Y,b->th)){ bob_draw(b,s->x,s->y,s->c0,s->c1); return; } }                     /* sin decorado prioritario en esas filas */
     u32 hp=anyhi[0]?0:1; const struct seg*hg=&sg[hp][sidx[hp][s->y<(s32)ytop?ytop>>3:s->y>>3]]; u32 ix=(((s->x+hg->S)&511)^((s->y+hg->u-hg->y0)&511)*5^s->a*3^s->a>>9)&127; struct lom*q=&lom[ix]; u32 H[64],M[64];
     int hit=!df&&q->sig==hisig&&q->x==s->x&&q->y==s->y&&q->a==s->a&&q->sz==s->sz&&q->b==b&&q->bid==b->id&&(q->kind!=1||(q->m->src==3&&q->m->id==q->mid));
     if(!hit){ u32 any=himask(X,Y,b->ww*16,b->th,H),vis=0,tap=0;
@@ -605,7 +620,7 @@ static NI void sprites(void){
     else sat_walk(regs[5],regs[5],ytop,224);
     /* uno sin prioridad tapa a los prioritarios que van detras en la lista: se deja para la segunda pasada */
     if(rec&&anyhi[1]){ cala=1; cortes(); if(nsg[1]>40)niebla(); cala=0; }       /* celdas de B con prioridad sobre el plano A */
-    static u8 df[160]; s32 last=-1; const struct spr*L=sl; s32 n=nsl; nsf=0; if(bigmem){ unir(); L=sf;n=nsf; } for(s32 i=n;i--;)if(L[i].a&0x8000){last=i;break;}
+    static u8 df[160]; s32 last=-1; const struct spr*L=sl; s32 n=nsl; nsf=0; if(bigmem){ unir(rec); L=sf;n=nsf; } for(s32 i=n;i--;)if(L[i].a&0x8000){last=i;break;}
     for(s32 i=n;i--;){ const struct spr*s=&L[i]; df[i]=0; if(s->a&0x8000)continue;
         s32 x1=s->x+s->w,y1=s->y+s->h;
         for(s32 j=i+1;j<=last;j++){ const struct spr*o=&L[j]; if((o->a&0x8000)&&o->x<x1&&o->y<y1&&o->x+o->w>s->x&&o->y+o->h>s->y){ df[i]=1; break; } }
@@ -649,20 +664,23 @@ static NI u32 uncover(u32 P,struct rect*r,u32 n){         /* quita de las restau
 
 /* ---------------------------------------------------------------- lo que ya esta dibujado
  * De cada bufer se guarda que se dibujo. Lo que se repite en el mismo sitio y no toca nada que cambie ni se borra ni se repinta. */
-#define KR 3
-struct lg { u32 d,a,b,con,wm,cm; u16 size,old; u8 r0,r1,P,keep,nor,a0,a1,ax; };      /* r0..r1: filas de 1<<KR lineas; a0..a1, ax: lo que hay que repintar; keep: es igual que antes */
+#define KR 2
+struct lg { u32 d,a,b,con,wm,cm; u16 size,old; u8 r0,r1,P,keep,nor,a0,a1,ax,x0,x1; };      /* r0..r1: filas de 1<<KR lineas; a0..a1, ax: lo que hay que repintar; keep: es igual que antes */
+static u32 kb[2];                            /* primera columna visible de cada plano: las mascaras van por palabras desde ahi */
+static inline u32 kmask(u32 P,s32 x0,s32 x1){ s32 b=kb[P],a=(x0-b)>>1,z=(x1-1-b)>>1; if(a<0)a=0; if(z<0)z=0; if(a>31)a=31; if(z>31)z=31; return ((2u<<z)-1)&~((1u<<a)-1); }
 static struct lg*lgs[NB+1]; static u32 lgn[NB];
 static NI void keep(u32 ncr_,struct rect**old,u32*no,int full){
     static u32 dm[2][60]; static u8 nada,pausa;            /* donde no se repite nada se deja de mirar un rato: old ya trae todo lo dibujado */
     if(pausa||nsg[0]>40||nsg[1]>40){ if(pausa)pausa--; lgn[back]=0; return; }
     struct lg*L=lgs[NB],*O=lgs[back]; lgs[NB]=O; lgs[back]=L; u32 on=full?0:lgn[back],n=dqw-dq,j=0,any=0; int ok=on!=0;
     u32 lo0=(u32)buf[0][back],lo1=(u32)buf[1][back];
+    for(u32 P=0;P<2;P++){ u32 b=255; for(u32 i=0;i<nsg[P];i++)if(sg[P][i].S>>3<b)b=sg[P][i].S>>3; kb[P]=8+(b&~1u); }
     for(u32 i=0;i<on;i++)O[i].keep=0;
     if(ok)for(u32 r=0;r<60;r++)dm[0][r]=dm[1][r]=0;
     struct lg*l=L; const struct node*q=dq;
     for(u32 i=0;i<n;i++,l++,q++){
         l->d=q->d;l->a=q->a;l->b=q->b;l->con=q->con;l->wm=q->wm;l->size=q->size;l->nor=q->pad!=0;l->keep=0;
-        u32 d=q->d-lo0,P=0; if(d>=HL*ROWB){ d=q->d-lo1;P=1; } struct box b; boxof(&b,d,q->size); l->P=P;l->r0=b.y0>>KR;l->r1=(b.y1-1)>>KR;l->cm=CMASK(b.x0,b.x1);
+        u32 d=q->d-lo0,P=0; if(d>=HL*ROWB){ d=q->d-lo1;P=1; } struct box b; boxof(&b,d,q->size); l->P=P;l->r0=b.y0>>KR;l->r1=(b.y1-1)>>KR;l->x0=b.x0;l->x1=b.x1;l->cm=kmask(P,b.x0,b.x1);
         if(!ok)continue;
         for(u32 k=j,e=j+24<on?j+24:on;k<e;k++){ const struct lg*o=&O[k]; if(o->d==l->d&&o->size==l->size&&o->a==l->a&&o->b==l->b&&o->con==l->con&&o->wm==l->wm){
                 u32 z=0; for(u32 g=0;g<3;g++){ u32 f=(frame-g)&3; if((l->b>=alo[f]&&l->b<ahi[f])||(l->a>=alo[f]&&l->a<ahi[f]))z=1; }
@@ -671,8 +689,8 @@ static NI void keep(u32 ncr_,struct rect**old,u32*no,int full){
     lgn[back]=n;
     struct rect*o[2]={old[0],old[1]}; u32 gana=0;
     if(any){
-        for(u32 i=0;i<on;i++)if(!O[i].keep)for(u32 r=O[i].r0;r<=O[i].r1;r++)dm[O[i].P][r]|=O[i].cm;
-        for(u32 i=0;i<ncr_;i++){ struct box b; boxof(&b,cr[i].off,cr[i].size); u32 m=CMASK(b.x0,b.x1); for(u32 r=b.y0>>KR;r<=(b.y1-1)>>KR;r++)dm[cr[i].P][r]|=m; }
+        for(u32 i=0;i<on;i++)if(!O[i].keep){ u32 m=kmask(O[i].P,O[i].x0,O[i].x1); for(u32 r=O[i].r0;r<=O[i].r1;r++)dm[O[i].P][r]|=m; }
+        for(u32 i=0;i<ncr_;i++){ struct box b; boxof(&b,cr[i].off,cr[i].size); u32 m=kmask(cr[i].P,b.x0,b.x1); for(u32 r=b.y0>>KR;r<=(b.y1-1)>>KR;r++)dm[cr[i].P][r]|=m; }
         for(int ch=1;ch;){ ch=0; l=L; for(u32 i=0;i<n;i++,l++)if(l->keep&&l->keep<3){       /* crece hasta que lo repintado no toque nada mas */
                 u32 h=0,cm=l->cm,*c=dm[l->P],r=l->r0,e=l->r1; while(r<=e&&!(c[r]&cm))r++; if(r>e)continue; while(!(c[e]&cm))e--;
                 for(u32 k=r;k<=e;k++)h|=c[k]&cm;
@@ -682,10 +700,10 @@ static NI void keep(u32 ncr_,struct rect**old,u32*no,int full){
         struct node*w=dq; l=L;
         for(u32 i=0;i<n;i++,l++){ struct node*g=dq+i; if(l->keep&&l->a0==255){gana+=2;continue;}
             if(w!=g)*w=*g;
-            if(l->keep&&l->keep<3){ gana++; u32 of=l->d-(l->P?lo1:lo0),y=of/ROWB,h=l->size>>8,wd=l->size&63,x=of-y*ROWB,y1=y+h,b0=l->a0<<KR,b1=(l->a1+1)<<KR,X=(l->ax+1)*4; if(b0<y)b0=y; if(b1>y1)b1=y1;
+            if(l->keep&&l->keep<3){ gana++; u32 of=l->d-(l->P?lo1:lo0),y=of/ROWB,h=l->size>>8,wd=l->size&63,x=of-y*ROWB,y1=y+h,b0=l->a0<<KR,b1=(l->a1+1)<<KR,X=l->ax>30?999:kb[l->P]+(l->ax+1)*2; if(b0<y)b0=y; if(b1>y1)b1=y1;
                 u32 nw=X<x+wd*2?(X-x+1)>>1:wd,dy=b0-y,qw=wd-nw;
                 w->d+=dy*ROWB;w->c+=dy*ROWB; w->a+=(s32)dy*4*(s32)(wd*2+(s16)w->ma); w->b+=(s32)dy*4*(s32)(wd*2+(s16)w->mb);
-                if(qw){ w->ma+=qw*2;w->mb+=qw*2;w->mc+=qw*2;w->md+=qw*2;w->wm|=0xffff; }
+                if(qw){ w->ma+=qw*2;w->mb+=qw*2;w->mc+=qw*2;w->md+=qw*2; w->wm=(w->wm&0xffff0000u)|((0xffffu<<(w->con>>28))&0xffff); }      /* A se enmascara antes de desplazar: lo que sale por la derecha entraria en la linea siguiente */
                 w->size=(b1-b0)<<8|nw;
                 if(!l->nor){ struct rect*r=o[l->P]++; r->off=w->d-(l->P?lo1:lo0);r->size=w->size;r->P=l->P;r->x=0; } }
             else if(l->keep)O[l->old].keep=0;

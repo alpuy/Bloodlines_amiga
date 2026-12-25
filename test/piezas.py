@@ -1,7 +1,7 @@
 # piezas.py zona...: BOBs por imagen y cuantos quedarian al unir los contiguos en figuras de tamano limitado
 import sys,os,collections;ZS=list(map(int,sys.argv[1:]));sys.argv=['x','L','1','0','100','r']
 exec(open(os.path.dirname(os.path.abspath(__file__))+'/compare.py').read().split("if __name")[0])
-a=Amiga(fast=True);snap=am_menu(a);N=20
+a=Amiga(fast=True);snap=am_menu(a);N=18
 for z in ZS:
     am_run(a,snap,z);area=a.w(a.gb+0x10fb2a);seen=collections.Counter();F=[];lf=-1;tw=0
     for i in range(150):
