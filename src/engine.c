@@ -137,7 +137,7 @@ static NI void need(u32 P,u32 p,u32 m){         /* asigna los colores que falten
         if(ncode[P]>=CAP(P)&&(!SUELTA?best>40&&(best>errbase[P]+24||best>70):best>errbase[P]+4))lack|=1<<P;
         if(ncode[P]<CAP(P)){ k=++ncode[P]; k=LK(P,k); rep[P][k]=i; psrc_build(); }
         setcode(P,p,c,k?k:1); } }
-static NI void visibles(u32 P,u8*hc); static void sprite_weights(u32 P,u32*wt); static u8 sdst[4]={3,3,3,3};   /* plano que lleva los sprites de cada paleta (2: A, 3: B) */
+static NI void visibles(u32 P,u8*hc); static void sprite_weights(u32 P,u32*wt); static u8 sdst[4]={0,1,3,3};   /* plano que lleva los sprites de cada paleta (2: A, 3: B) */
 static void recode_plane(u32 P,u8*tmp){            /* tmp: 16 KB de trabajo */
     u8*hc=tmp; u16(*dm)[64]=(u16(*)[64])(tmp+8192);
     static u32 cw[64]; u8 mg[64],l[64]; u32 n=0;
@@ -458,8 +458,8 @@ static NI struct bob*spr_bob(const struct spr*s){
     u32 t=s->a&0x7ff,n=((s->sz&3)+1)*((s->sz>>2)+1); struct memo*q=&memo[(t^t>>8^s->a>>11)&255];
     if(q->a==s->a&&q->sz==s->sz&&q->b&&q->b->src==q->src&&q->b->attr==q->at&&(s16)(bver[t>>4]-q->ver)<=0&&(s16)(bver[(t+n-1)>>4]-q->ver)<=0){ q->b->fr=frame; return q->b; }
     u32 p=s->a>>13&3,cls=p; if(p==3&&shon){ u32 m=1; for(u32 i=0;i<n;i++)m|=tmask((t+i)&0x7ff); if(!(m&0x3ffe))return 0; }   /* operadores de luz */
-    if(p>1){ cls=sdst[p]; u32 X=cls-2,Y=X^1;
-        if(ncode[X]>=CAP(X)&&ncode[Y]+2<CAP(Y)){ u32 m=0; for(u32 i=0;i<n;i++)m|=tmask((t+i)&0x7ff); if(m&~(u32)have[X][p]&0xfffe)cls=sdst[p]=Y+2; } }   /* al plano con codigos libres */
+    if(sdst[p]>1){ cls=sdst[p]; u32 X=cls-2,Y=X^1;
+        if(p>1&&ncode[X]>=CAP(X)&&ncode[Y]+2<CAP(Y)){ u32 m=0; for(u32 i=0;i<n;i++)m|=tmask((t+i)&0x7ff); if(m&~(u32)have[X][p]&0xfffe)cls=sdst[p]=Y+2; } }   /* al plano con codigos libres */
     struct bob*b=bob_get(s->a&0x7ff,s->sz|(s->a>>7&0x30)|p<<6,cls);
     if(b){ q->a=s->a;q->sz=s->sz;q->b=b;q->src=b->src;q->at=b->attr;q->ver=gver; } return b; }
 /* sprites contiguos que forman siempre la misma figura (hasta 64x64): se dibujan como uno. Se componen tras repetirse 8 veces: antes no compensa */
@@ -608,7 +608,7 @@ static NI void draw_lo(const struct spr*s,int df){
     if(q->kind==2)return;
     if(q->m){ q->m->fr=frame; q->mid=q->m->id; }
     bob_drawm(b,s->x,s->y,s->c0,s->c1,q->kind?q->m->d:0); }
-static void sprite_weights(u32 P,u32*wt){ for(u32 i=0;i<nsl;i++){ const struct spr*s=&sl[i]; u32 p=s->a>>13&3; if(p<2||sdst[p]!=P+2)continue;
+static void sprite_weights(u32 P,u32*wt){ for(u32 i=0;i<nsl;i++){ const struct spr*s=&sl[i]; u32 p=s->a>>13&3; if(sdst[p]!=P+2)continue;
         u32 t=s->a&0x7ff,n=((s->sz&3)+1)*((s->sz>>2)+1); u32*W=wt+(p<<4); for(;n--&&t<2048;t++){ const u8*q=TSRC(t); for(int k=0;k<32;k++){W[q[k]>>4]+=24;W[q[k]&15]+=24;} } } }
 static void memo_flush(void){ for(u32 i=0;i<256;i++)memo[i].b=0; if(fig)for(u32 i=0;i<NFIG;i++)fig[i].n=0,fig[i].b=0; }
 static NI void sprites(void){
@@ -837,7 +837,7 @@ static void reset_planes(void){
     if(!(w&3))nfull=nb;                          /* el trabajo se hace en un bufer de dibujo */
     if(w&4){ for(u32 r=0;r<4;r++)for(u32 c=0;c<40;c++)wtag[r][c]=NOTAG; hudo=0; }
     for(u32 n=w==7?2:1;n--;){                    /* pantalla nueva: el reparto de sprites necesita los colores de esta, no de la anterior */
-    if(w==7)enA[2]=enA[3]=0;
+    if(w==7){ u32 z=*(volatile u16*)(gram+0xfb2a); enA[2]=enA[3]=0; sdst[1]=bigmem&&!SUELTA&&z==25?2:1; }      /* 2-6: los zombis son de la paleta 1. En las demas no se gana o se pierde color */
     if(w&3)for(u32 p=2;p<4;p++)if(!enA[p]){ u32 A=have[0][p]&0xfffe,B=have[1][p]&0xfffe; if(A|B)sdst[p]=(B&&(!A||(B&~A)))&&!(A&~B)?3:A?2:3; }
     for(u32 P=0;P<3;P++)if(w>>P&1){ recode_plane(P,buf[w&1?0:1][back]); tcep[P]++; lastrec[P]=vblcnt; errbase[P]=colerr(P); } }
     if(w==7&&bigmem&&!SUELTA)for(u32 p=2;p<4;p++)if(sdst[p]==3){      /* en el plano A los sprites cuestan la mitad: van alli si los colores aguantan */
@@ -845,6 +845,7 @@ static void reset_planes(void){
         for(u32 P=0;P<2;P++){ recode_plane(P,buf[0][back]); errbase[P]=colerr(P); }
         u32 q=errbase[0]>errbase[1]?errbase[0]:errbase[1]; if(q<=(e>TOL?e:TOL)&&palerr(0,p)<=(f>TOL?f:TOL)){enA[p]=1;continue;}
         sdst[p]=3; for(u32 P=0;P<2;P++){ recode_plane(P,buf[0][back]); errbase[P]=colerr(P); } }
+    if(w==7&&sdst[1]==2&&(errbase[0]>TOL||errbase[1]>TOL)){ sdst[1]=1; for(u32 P=0;P<2;P++){ recode_plane(P,buf[0][back]); errbase[P]=colerr(P); } }
     psrc_build(); if(w&3)bob_flush(); lack=0; }
 static u32 worse(void){                      /* planos cuyos colores fundidos ya no se parecen */
     static u8 chk; if(paldirty)chk=1; if(!chk&&!lack)return 0;

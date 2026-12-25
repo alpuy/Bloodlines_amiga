@@ -29,6 +29,9 @@ inclinados en un bitplano (`luzseg`) y queda un tramo de scroll en vez de 190.
 La 2-7 pasa de unas 31 a 34 imágenes/s (29 a 33 a 60 Hz): el blitter está ocupado casi todo el tiempo con más de 50 sprites en
 los dos planos. `keep()` mira ahora los cambios por palabras y de 4 en 4 líneas, y repinta menos. Al recortar a lo ancho un
 dibujo desplazado hay que borrar en la última palabra los bits que saldrían (A se enmascara antes de desplazar).
+La 2-6 pasa de 37 a 46 imágenes/s (39 a 48 a 60 Hz): los zombis usan la paleta 1 y ahora van al plano A, con una copia en vez
+de dos. Probado en las 60 zonas: en las demás no se gana (2-7, 3-9) o se funden colores del fondo (4-5, 4-6, 4-10).
+`test/veloc.py 20` mide sobre todo la entrada a la 2-6, con un parón de carga: la 2-5 en sí va a 50.
 Prioridad del blitter sobre la CPU (BLTPRI): probada, empeora mucho (49 a 36 zonas al máximo).
 
 En las zonas pesadas no se gana: cada imagen cuesta unos 25 ms o más con cualquiera de los dos refrescos. A cambio, a 50 Hz
