@@ -100,6 +100,7 @@ Las caídas siguen matando, sin gastar vidas. Se desactiva al volver al título.
 | `HZ=60` delante de cualquiera | Prueba el modo de 60 Hz (por defecto, 50) |
 | `MEDIO=1` delante de cualquiera | Prueba el modo estable de 25 o 30 imágenes |
 | `test/estable.py zonas` | Cuántos cuadros dura cada imagen |
+| `test/teclas.py semilla zonas` | Cambia de modo con F1-F4 jugando; sin zonas, en la introducción y los menús |
 | `test/veloc.py zonas` | Imágenes y pasos por segundo (`UAE=puae_cpu_model=68030,puae_cpu_multiplier=8` para un 030 a 28 MHz) |
 | `test/blits.py zonas` | Accesos a chip por imagen, según el tipo de copia |
 | `test/limite.py zonas` | Reparto del tiempo: sonido, juego, dibujo y blitter |

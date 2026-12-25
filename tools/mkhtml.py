@@ -11,7 +11,8 @@ fieldset{border:0;padding:0;margin:1.5rem 0}fieldset label{display:block;padding
 <p>Elige tu ROM de Mega Drive (USA; ZIP, BIN, MD o GEN). La conversión se hace aquí mismo: nada sale de tu equipo.</p>
 <fieldset><legend>Resultado</legend><label><input type="radio" name="t" value="adf" checked> Disquete ADF autoarrancable</label><label><input type="radio" name="t" value="hd"> ZIP con el ejecutable para disco duro</label></fieldset>
 <fieldset><legend>Refresco de pantalla (el juego va a la misma velocidad)</legend><label><input type="radio" name="z" value="1" checked> 50 Hz (PAL): más fases van al máximo de imágenes</label><label><input type="radio" name="z" value="0"> 60 Hz (NTSC): desplazamiento más regular, como el original</label></fieldset>
-<fieldset><legend>Imágenes por segundo (con memoria fast)</legend><label><input type="radio" name="m" value="0" checked> Las máximas: hasta 50 o 60, varían según la fase</label><label><input type="radio" name="m" value="2"> Estables: 25 fijas a 50 Hz, 30 fijas a 60 Hz</label></fieldset>
+<fieldset><legend>Imágenes por segundo al arrancar (con memoria fast)</legend><label><input type="radio" name="m" value="0" checked> Las máximas: hasta 50 o 60, varían según la fase</label><label><input type="radio" name="m" value="2"> Estables: 25 fijas a 50 Hz, 30 fijas a 60 Hz</label></fieldset>
+<p>Esto es solo cómo arranca. Durante el juego se cambia con el teclado: F1 máximas, F2 estables, F3 50 Hz, F4 60 Hz.</p>
 <label class="d" id="d">Suelta aquí la ROM o elígela<br><input type="file" id="f"></label><p id="m" role="status"></p>
 <small>Necesita un Amiga AGA con 68020 o superior y 2 MB de chip RAM. Con 2 MB o más de memoria fast va bastante más fluido.</small>
 <script>

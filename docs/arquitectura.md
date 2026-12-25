@@ -22,6 +22,8 @@ mezcla de los dos códigos de 4 bits, así que los sprites son BOBs que escriben
   `CWAIT` mete la espera intermedia, y si justo ahí se recargan punteros va entre medias de la recarga.
 - Modo de 25/30 fijas (bit 1 de la misma cabecera, `medio`, solo con triple búfer): se dibujan los pasos de los cuadros pares y cada
   imagen se enseña a un retardo constante de su paso (`reten`, de 2 a 4 cuadros; crece si alguna llega tarde y vuelve a 2 al cargar).
+- F1 a F4 cambian de modo en marcha (`modos`): `read_pad` apunta la tecla y `render` la aplica entre dos imágenes. BEAMCON0 se escribe
+  justo tras un vblank, para no esperar en 60 Hz una línea que solo existe en 50, y `layout()` rehace las listas del copper.
 - El scroll es un anillo de filas por plano, con copia limpia y triple búfer (doble sin fast): la CPU
   prepara una imagen mientras el blitter acaba la anterior. El copper cambia
   punteros, módulos y retardo por tramos.

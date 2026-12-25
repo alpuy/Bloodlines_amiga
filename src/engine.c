@@ -885,7 +885,17 @@ static NI void hints(void){
         regs[10]=k; }
     evend=evp; }
 #define IDLE() do{ while(blt_run); nflip=0; fdone[0]=fdone[1]=fdone[2]=0; }while(0)
+/* F1 las maximas, F2 25/30 fijas, F3 50 Hz, F4 60 Hz: read_pad apunta la tecla y aqui, entre dos imagenes, se aplica */
+static u8 pide;
+COLD static void modos(void){
+    u32 p=pide; pide=0;
+    if(p&3){ u8 m=p&2?255:0; if(m!=medop){ medop=m; reten=2; ultimo=vblcnt-2; medio=m&&nb>2; } }
+    if(p&12){ u8 h=p&4?255:0; if(h!=pal50){
+        IDLE(); REGL(0x80)=(u32)copblank; REG(0x88)=0;
+        u16 v=vblcnt; while(vblcnt==v);                /* al empezar un cuadro: esa linea existe en los dos modos */
+        pal50=h; REG(0x1dc)=h?0x20:0; vtop=h?60:30; layout(); wantreset=7; } } }
 void render(void){
+    if(pide)modos();
     if(!(regs[1]&0x40)){ if(!blank){ blank=1; IDLE(); REGL(0x80)=(u32)copblank; REG(0x88)=0; } wantreset=7; return; }
     if(nflip>=nc-1)return;
     u32 yt=(regs[17]==0&&regs[18]==4)?32:0;
@@ -933,6 +943,7 @@ void render(void){
 COLD u32 read_pad(void){
     static const u8 km[][2]={{0x4c,1},{0x4d,2},{0x4f,4},{0x4e,8},{0x32,0x10},{0x33,0x20},{0x40,0x20},{0x31,0x40},{0x44,0x80},{0x43,0x80},{0x45,0x80},
         {0x3e,1},{0x1e,2},{0x2d,4},{0x2f,8}};
+    for(u32 i=0;i<4;i++)if(keymap[0x50+i])pide=(pide&(i<2?12:3))|1<<i;
     u32 r=0; for(u32 i=0;i<sizeof km/2;i++)if(keymap[km[i][0]])r|=km[i][1];
     u32 j=REG(0x0c); if(j&0x200)r|=4; if(j&2)r|=8; if((j>>9^j>>8)&1)r|=1; if((j>>1^j)&1)r|=2;
     volatile u8*pra=(u8*)0xbfe001,*ddr=(u8*)0xbfe201; if(!(*pra&0x80))r|=0x40;                 /* A latigo, B salto, C arma especial */

@@ -22,6 +22,10 @@ Controles
 Con un joystick de menos de tres botones, usa la barra espaciadora para el
 arma especial.
 
+Modos de imagen, en cualquier momento:
+  F1  las maximas imagenes posibles    F2  ritmo estable (25 o 30)
+  F3  pantalla a 50 Hz                 F4  pantalla a 60 Hz
+
 Truco para probar todas las fases: en el menu del titulo manten ARRIBA y pulsa
 START. Los golpes no quitan vida y las vidas no se gastan (REST 09). Caer al
 vacio sigue devolviendote al principio del tramo.
