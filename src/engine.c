@@ -97,9 +97,13 @@ static u32 tmask(u32 t){                     /* colores presentes en un tile */
  * tres espacios: 0 plano A, 1 plano B, 2 marcador */
 static u8 code[3][4][16],rep[3][16],ncode[3]; static u16 have[3][4];
 static const u8 cap[3]={13,14,13};
+static u8 luz;                               /* el plano B solo lleva haces de luz: su codigo 8 (un bitplano) ilumina el color de A */
+#define CAP(P) (cap[P]-((P)==1&&luz))
+#define LK(P,k) ((k)+((P)==1&&luz&&(k)>=8))    /* codigo del color k-esimo */
+#define NCOL 96
 static u32 tn[3][4][256],tf[3][4][256],tn3[256],tf3[256]; /* tn3,tf3: sprites sin traducir */
 static u32 sp2[16]; static u8 spr4[16];
-static u8 psrc[256]; static u32 pmask[80][8]; static u8 psrcn; static u8 lack; static u16 hold[3]={30,30,30}; static u16 lastrec[3]; static u32 errbase[3];
+static u8 psrc[256]; static u32 pmask[NCOL][8]; static u8 psrcn; static u8 lack; static u16 hold[3]={30,30,30}; static u16 lastrec[3]; static u32 errbase[3];
 static u16 lut12[0x800];
 static u32 dist(u32 i,u32 j){
     const u16*T=(const u16*)(gram+0xea00); u32 d=0;
@@ -117,10 +121,11 @@ static void psrc_build(void){
     for(u32 a=0;a<16;a++)for(u32 b=0;b<16;b++){
         u32 v;
         if(b==15&&a<14)v=65+a;
+        else if(luz&&b==8&&a<14)v=80+a;
         else if(a==MARK0)v=b; else if(a==MARK1)v=16+b;
         else if(a)v=rep[0][a]; else v=b?rep[1][b]:64;
         psrc[spr4[a]|spr4[b]<<1]=v; }
-    for(u32 i=0;i<80*8;i++)((u32*)pmask)[i]=0;
+    for(u32 i=0;i<NCOL*8;i++)((u32*)pmask)[i]=0;
     for(u32 i=0;i<256;i++)pmask[psrc[i]][i>>5]|=1u<<(i&31);
     psrcn=15; paldirty=1; }
 #define SUELTA (*(volatile u16*)(gram+0x9002)!=9)      /* menus, intro, mapa: no se esta jugando */
@@ -128,9 +133,9 @@ static NI void need(u32 P,u32 p,u32 m){         /* asigna los colores que falten
     m&=~(u32)have[P][p]&0xfffe; if(!m)return;
     for(u32 c=1;c<16;c++)if(m>>c&1){
         u32 i=p<<4|c,best=~0u,k=0;
-        for(u32 j=1;j<=ncode[P];j++){ u32 d=dist(i,rep[P][j]); if(d<best){best=d;k=j;} }
-        if(ncode[P]>=cap[P]&&(!SUELTA?best>40&&(best>errbase[P]+24||best>70):best>errbase[P]+4))lack|=1<<P;
-        if(ncode[P]<cap[P]){ k=++ncode[P]; rep[P][k]=i; psrc_build(); }
+        for(u32 j=1;j<=ncode[P];j++){ u32 d=dist(i,rep[P][LK(P,j)]); if(d<best){best=d;k=LK(P,j);} }
+        if(ncode[P]>=CAP(P)&&(!SUELTA?best>40&&(best>errbase[P]+24||best>70):best>errbase[P]+4))lack|=1<<P;
+        if(ncode[P]<CAP(P)){ k=++ncode[P]; k=LK(P,k); rep[P][k]=i; psrc_build(); }
         setcode(P,p,c,k?k:1); } }
 static NI void visibles(u32 P,u8*hc); static void sprite_weights(u32 P,u32*wt); static u8 sdst[4]={3,3,3,3};   /* plano que lleva los sprites de cada paleta (2: A, 3: B) */
 static void recode_plane(u32 P,u8*tmp){            /* tmp: 16 KB de trabajo */
@@ -146,8 +151,8 @@ static void recode_plane(u32 P,u8*tmp){            /* tmp: 16 KB de trabajo */
         for(int i=0;i<32;i++){ W[s[i]>>4]+=m; W[s[i]&15]+=m; } }
     if(P<2)sprite_weights(P,cw);
     for(u32 i=0;i<64;i++)if((i&15)&&cw[i])l[n++]=i;
-    if(n>cap[P])for(u32 i=0;i<n;i++)for(u32 j=i+1;j<n;j++)dm[l[i]][l[j]]=dm[l[j]][l[i]]=dist(l[i],l[j]);
-    while(n>cap[P]){
+    if(n>CAP(P))for(u32 i=0;i<n;i++)for(u32 j=i+1;j<n;j++)dm[l[i]][l[j]]=dm[l[j]][l[i]]=dist(l[i],l[j]);
+    while(n>CAP(P)){
         u32 best=~0u,bi=0,bj=1;
         for(u32 i=0;i<n;i++){ u32 a=cw[l[i]]; const u16*D=dm[l[i]]; for(u32 j=i+1;j<n;j++){
             u32 b=cw[l[j]],d=D[l[j]],w=(a<b?a:b)>>4; if(w>65535)w=65535;
@@ -157,7 +162,7 @@ static void recode_plane(u32 P,u8*tmp){            /* tmp: 16 KB de trabajo */
         cw[l[bi]]+=cw[l[bj]]; l[bj]=l[--n]; }
     for(u32 p=0;p<4;p++){ have[P][p]=1; for(u32 c=0;c<16;c++)code[P][p][c]=0; for(u32 b=0;b<256;b++)tn[P][p][b]=tf[P][p][b]=0; }
     ncode[P]=n; for(u32 k=0;k<16;k++)rep[P][k]=0;
-    for(u32 k=0;k<n;k++){ rep[P][k+1]=l[k]; for(u32 i=0;i<64;i++)if((i&15)&&mg[i]==l[k]&&(i==l[k]||cw[i]))setcode(P,i>>4,i&15,k+1); } }
+    for(u32 k=0;k<n;k++){ rep[P][LK(P,k+1)]=l[k]; for(u32 i=0;i<64;i++)if((i&15)&&mg[i]==l[k]&&(i==l[k]||cw[i]))setcode(P,i>>4,i&15,LK(P,k+1)); } }
 
 /* peor error de los colores fundidos, con la paleta actual y la de destino */
 static u32 colerr(u32 P){
@@ -235,6 +240,29 @@ static NI void segs(u32 P){
             u32 k=HL-s[i].line; s[i+1]=s[i]; s[i].y1=s[i].y0+k; s[i+1].y0=s[i].y1; s[i+1].u+=k; s[i+1].line=0; n++; } }
     nsg[P]=n; { u32 k=0,g=0; for(u32 i=0;i<n;i++){ u32 z=s[i].y1; for(;k<28&&k*8<z;k++)sidx[P][k]=i; if(z-s[i].y0>=4)g=1; } slong[P]=n<=40||g; } }
 
+/* Haces de luz (5-2): con sombra activa, un plano B de tiles vacios cuyas columnas prioritarias iluminan, inclinado linea a linea por
+ * el scroll. Se pinta ya inclinado en el bitplano 3 de la copia limpia y se desplaza entero: un tramo en vez de 190. */
+static u32 lzp[8],lzr[NB]; static u8 lze[224]; static u16 lzt[2],lzv[2]; static s16 lzfila;      /* patron de 256 px; filas cambiadas por imagen; inclinacion pintada; tiles vistos */
+#define LZB 128                                /* linea de referencia: la del medio, para que cambien pocas */
+static NI int haces(void){                    /* se puede? deja el patron en lzp */
+    if(!bigmem||!ytop||!(regs[12]&8)||(regs[11]&3)!=3||evend!=ev||SUELTA)return 0;
+    u32 v=vsram[1]&511; if(luz&&!ntd[1]&&lzfila==(s32)(v>>3)&&lzv[0]==tver[lzt[0]]&&lzv[1]==tver[lzt[1]])return 1;
+    const u16*nt=NT(1),*o=nt+(((v+ytop)>>3&63)<<6); u32 p=0; lzt[0]=lzt[1]=o[0]&0x7ff;
+    for(u32 c=0;c<64;c++){ u32 w=o[c],t=w&0x7ff; if((w^o[c&31])&0x8000)return 0; if(t!=lzt[0]&&t!=lzt[1]){ if(lzt[0]!=lzt[1])return 0; lzt[1]=t; } if(c<32)p=p<<1|w>>15; }
+    if(!p||!(p+1))return 0; for(u32 k=0;k<2;k++){ lzv[k]=tver[lzt[k]]; if(tmask(lzt[k])!=1)return 0; }
+    for(u32 r=(v+ytop)>>3;r<=(v+223)>>3;r++){ const u16*q=nt+((r&63)<<6); for(u32 c=0;c<64;c++)if(((q[c]^o[c])&0x8000)||((q[c]&0x7ff)!=lzt[0]&&(q[c]&0x7ff)!=lzt[1]))return 0; }
+    ntd[1]=0; lzfila=v>>3; u32 ch=0; for(u32 i=0;i<8;i++){ u32 b=0; for(u32 k=0;k<4;k++)b=b<<8|(p>>(31-i*4-k)&1?255:0); ch|=b^lzp[i]; lzp[i]=b; }
+    if(ch)for(u32 r=0;r<16;r++)((u32*)rmin[1])[r]=~0u,((u32*)rmax[1])[r]=0;
+    return ch?2:1; }
+static NI void luzseg(int todo){
+    const s16*hs=(const s16*)(vram+((regs[13]&63)<<10))+1; s32 h0=hs[LZB*2]; struct seg*g=sg[1]; u32 m=0;
+    g->y0=ytop;g->y1=224;g->S=(-h0-h32)&255;g->u=ytop;g->line=0; nsg[1]=1; for(u32 k=0;k<28;k++)sidx[1][k]=0; slong[1]=1;
+    if(todo){ u32*q=(u32*)clean[1]; for(u32 n=HL*ROWB/4;n--;)*q++=0; }
+    u8*d=clean[1]+3*BPR+8; const s16*q=hs+ytop*2;
+    for(u32 y=ytop;y<224;y++,q+=2,d+=ROWB){ u32 e=(h0-*q)&255; if(!todo&&lze[y]==e)continue; lze[y]=e; m|=1u<<((y-ytop)>>3);
+        u32 k=e&31,i=e>>5,L[8]; for(u32 j=0;j<8;j++,i++)L[j]=k?lzp[i&7]<<k|lzp[(i+1)&7]>>(32-k):lzp[i&7];
+        u32*w=(u32*)d; for(u32 j=0;j<20;j++)*w++=L[j&7]; }
+    lzr[cur]=m; }
 static NI void visibles(u32 P,u8*hc){
     segs(P); const u16*nt=NT(P);
     for(u32 i=0;i<nsg[P];i++){ const struct seg*g=&sg[P][i]; if(g->u&WIN)continue;
@@ -431,7 +459,7 @@ static NI struct bob*spr_bob(const struct spr*s){
     if(q->a==s->a&&q->sz==s->sz&&q->b&&q->b->src==q->src&&q->b->attr==q->at&&(s16)(bver[t>>4]-q->ver)<=0&&(s16)(bver[(t+n-1)>>4]-q->ver)<=0){ q->b->fr=frame; return q->b; }
     u32 p=s->a>>13&3,cls=p; if(p==3&&shon){ u32 m=1; for(u32 i=0;i<n;i++)m|=tmask((t+i)&0x7ff); if(!(m&0x3ffe))return 0; }   /* operadores de luz */
     if(p>1){ cls=sdst[p]; u32 X=cls-2,Y=X^1;
-        if(ncode[X]>=cap[X]&&ncode[Y]+2<cap[Y]){ u32 m=0; for(u32 i=0;i<n;i++)m|=tmask((t+i)&0x7ff); if(m&~(u32)have[X][p]&0xfffe)cls=sdst[p]=Y+2; } }   /* al plano con codigos libres */
+        if(ncode[X]>=CAP(X)&&ncode[Y]+2<CAP(Y)){ u32 m=0; for(u32 i=0;i<n;i++)m|=tmask((t+i)&0x7ff); if(m&~(u32)have[X][p]&0xfffe)cls=sdst[p]=Y+2; } }   /* al plano con codigos libres */
     struct bob*b=bob_get(s->a&0x7ff,s->sz|(s->a>>7&0x30)|p<<6,cls);
     if(b){ q->a=s->a;q->sz=s->sz;q->b=b;q->src=b->src;q->at=b->attr;q->ver=gver; } return b; }
 /* sprites contiguos que forman siempre la misma figura (hasta 32x64): se dibujan como uno. Se componen tras repetirse 8 veces: antes no compensa */
@@ -690,7 +718,7 @@ static NI void hud_update(void){
 /* ---------------------------------------------------------------- copper */
 u16 wpos=0xb2,wnop=0;
 #define COPB 12288
-static u8 *cop[NC],*copblank; static u16 colr[80]; static u8 paln[NC]; static u16 lastbd; static u8 lastsh; static u16 pbuf[NC][80]; static u16*cpw; static u16*cpe;
+static u8 *cop[NC],*copblank; static u16 colr[NCOL]; static u8 paln[NC]; static u16 lastbd; static u8 lastsh; static u16 pbuf[NC][NCOL]; static u16*cpw; static u16*cpe;
 #define CML(l) do{*(u32*)cpw=(l);cpw+=2;}while(0)          /* de 32 en 32: el bus de la chip cuesta lo mismo */
 #define CM(r,v) CML((u32)(r)<<16|(u16)(v))
 static u8 cwr;                      /* ya se paso la linea 255: el copper solo compara 8 bits y hay que cruzarla aparte */
@@ -718,10 +746,10 @@ static u16 pq[256*2+16]; static u16 npq,ipq;          /* cambios de paleta pendi
 static NI void build_cop(void){
     u16*C=(u16*)cop[cb]; const u16*e=ev; u32 sh=regs[12]&8; static u16 cv[65];
     if(paldirty||(regs[7]&63)!=lastbd||sh!=lastsh){
-        for(u32 i=0;i<64;i++){ u32 v=lut12[(cram[i]&0xeee)>>1]; colr[i]=sh?v>>1&0x777:v; } colr[64]=colr[regs[7]&63]; for(u32 a=0;a<15;a++){ u32 k=a?rep[2][a]:regs[7]&63; colr[65+a]=lut12[(cram[k]&0xeee)>>1]; } for(u32 i=0;i<NC;i++)paln[i]=1; lastbd=regs[7]&63; lastsh=sh; }
+        for(u32 i=0;i<64;i++){ u32 v=lut12[(cram[i]&0xeee)>>1]; colr[i]=sh?v>>1&0x777:v; } colr[64]=colr[regs[7]&63]; for(u32 a=0;a<15;a++){ u32 k=a?rep[2][a]:regs[7]&63; colr[65+a]=lut12[(cram[k]&0xeee)>>1]; } if(luz)for(u32 a=0;a<14;a++)colr[80+a]=lut12[(cram[a?rep[0][a]:regs[7]&63]&0xeee)>>1]; for(u32 i=0;i<NC;i++)paln[i]=1; lastbd=regs[7]&63; lastsh=sh; }
     int hp=0; for(const u16*q=ev;q<evend;q+=3)if(q[1]<64||q[1]==0x8c){hp=1;break;}
     if(paln[cb]){ u32 all=psrcn>>cb&1; paln[cb]=0; psrcn&=~(1<<cb); u16*o=pbuf[cb];
-        for(u32 k=0;k<80;k++)if(all||o[k]!=colr[k]){ u32 v=o[k]=colr[k]; for(u32 b=0;b<8;b++){ u32 m=pmask[k][b]; u16*q=C+PALW(b<<5); for(;m;m>>=1,q+=2)if(m&1)*q=v; } } }
+        for(u32 k=0;k<NCOL;k++)if(all||o[k]!=colr[k]){ u32 v=o[k]=colr[k]; for(u32 b=0;b<8;b++){ u32 m=pmask[k][b]; u16*q=C+PALW(b<<5); for(;m;m>>=1,q+=2)if(m&1)*q=v; } } }
     if(hp)for(u32 k=0;k<65;k++)cv[k]=colr[k];
     C[9]=vtop<<8|(0x81+h32); C[11]=((vtop+224)&255)<<8|(0xc1-h32); cwr=0;
     cpw=C+18+8*66; cpe=C+COPB/2-40;
@@ -777,8 +805,8 @@ COLD static void layout(void){ nb=bigmem&&ytop?3:2; nc=nb>2?NC:2; cb=0; pacing=n
     cpw=(u16*)copblank; CM(0x100,0x0201);CM(0x106,0x0c20);CM(0x180,0);*cpw++=0xffff;*cpw++=0xfffe; }
 static u8 wantreset=7;                       /* bits: planos A, B y marcador por rehacer */
 static u32 palerr(u32 P,u32 p){                /* peor error si llegaran a usarse los 15 colores de la paleta */
-    u32 e[16],w=0,k=0; for(u32 c=1;c<16;c++){ u32 b=~0u; for(u32 j=1;j<=ncode[P];j++){ u32 d=dist(p<<4|c,rep[P][j]); if(d<b)b=d; } e[c]=b; }
-    for(u32 n=cap[P]-ncode[P]+1;n--;){ k=1; for(u32 c=2;c<16;c++)if(e[c]>e[k])k=c; w=e[k]; e[k]=0; }      /* los huecos libres absorben los peores */
+    u32 e[16],w=0,k=0; for(u32 c=1;c<16;c++){ u32 b=~0u; for(u32 j=1;j<=ncode[P];j++){ u32 d=dist(p<<4|c,rep[P][LK(P,j)]); if(d<b)b=d; } e[c]=b; }
+    for(u32 n=CAP(P)-ncode[P]+1;n--;){ k=1; for(u32 c=2;c<16;c++)if(e[c]>e[k])k=c; w=e[k]; e[k]=0; }      /* los huecos libres absorben los peores */
     return w; }
 #define TOL 40                               /* error de color que ya se nota */
 static u8 enA[4];
@@ -807,6 +835,12 @@ static u32 worse(void){                      /* planos cuyos colores fundidos ya
     chk=(w&m)!=0;                               /* demasiado pronto: se vuelve a mirar */
     w&=~m; for(u32 P=0;P<3;P++)if(w>>P&1){ if((u16)(vblcnt-lastrec[P])<hold[P]*3)hold[P]=hold[P]<(!SUELTA?900:60)?hold[P]*2:hold[P]; else hold[P]=30; }
     return w; }
+static u8 lzn;
+static NI u32 luzrest(struct rect*r,u8*D){     /* filas de haces cambiadas en las ultimas nb imagenes: solo hace falta copiar un bitplano */
+    u32 m=0,n=0; for(u32 k=0;k<nb;k++)m|=lzr[k]; u32 x=8+(sg[1][0].S>>3&~1u);
+    for(u32 q=0;q<24&&n<20;q++)if(m>>q&1){ u32 a=q; while(q<24&&(m>>q&1))q++; u32 h=(q-a)*8,of=a*8*ROWB+x; struct node z; z.con=0x09f00000;z.wm=~0u; z.a=(u32)clean[1]+of+3*BPR;z.d=(u32)D+of+3*BPR; z.ma=z.md=ROWB-42;z.size=h<<6|21;z.pad=3; nodeput(&z);
+            r->P=1;r->off=of;r->size=(h*4)<<6|21;r++;n++; }
+    prest=0; return n; }
 extern void sint_tabs(void);
 COLD void engine_init(void){
     sint_tabs();
@@ -837,18 +871,20 @@ void render(void){
     wt=0;wy=224; if(!ytop){ if(regs[18]&0x80)wy=(regs[18]&31)*8; else wt=(regs[18]&31)*8;
         for(const u16*e=ev;e<evend;e+=3)if(e[1]==0x92&&e[2]&0x80){ u32 l=(e[2]&31)*8; if(l<=e[0])l=(e[0]+8)&~7; if(l<wy)wy=l; }
         if(wy>224)wy=224; if(wt>wy)wt=0; }
+    {   static u8 pinta; int l=haces(); if(l!=2&&l==luz)l=0; else { if((l!=0)!=luz)wantreset=7; luz=l!=0; pinta=1; } if(!luz)pinta=0; lzn=pinta; pinta=0; }
     if(!wantreset)wantreset=worse();
-    if(wantreset){ while(blt_run); reset_planes(); }
-    segs(0);segs(1);
-    if(++cur>=nb)cur=0; 
-    { u32 z=*(volatile u16*)(gram+0xfb2a); pres=z-41<13&&!SUELTA&&!nfull?presu:65535; } cells(0);cells(1); if(tqm)tflush();
+    int wantreset_=(wantreset&3)!=0; if(wantreset){ while(blt_run); reset_planes(); }
+    if(wantreset_==1&&luz)lzn=1;
+    segs(0); if(++cur>=nb)cur=0;
+    if(luz){ luzseg(lzn); if(lzn)nfull=nb; } else segs(1);
+    { u32 z=*(volatile u16*)(gram+0xfb2a); pres=z-41<13&&!SUELTA&&!nfull?presu:65535; } cells(0); if(!luz)cells(1); else ncr[cur][1]=0; if(tqm)tflush();
     anyhi[0]=anyhi[1]=0;
     for(u32 P=0;P<2;P++){ u32 h=0; for(u32 r=Hc;r--;)h=h<<1|(rowhi[P][r]&&cvis[P][r]); hirows[P]=h; anyhi[P]=h!=0; }
     u8*D[2]={buf[0][back],buf[1][back]}; u32 ncc=0; alo[frame&3]=~0u;ahi[frame&3]=0;
     {
         /* el bufer aun se esta viendo: se deja todo encolado tras una barrera que el blitter pasa en el proximo cambio de imagen */
         struct node w; w.pad=0; __asm__ volatile("move.w #0x2700,%%sr":::"memory"); if(nflip>=nb-1){ w.pad=7; *(u16*)&w.con=shown+nflip-nb+2; } __asm__ volatile("move.w #0x2000,%%sr":::"memory"); if(w.pad)nodeput(&w);
-        if(!nfull){ prest=0; ncc=changes(cr); restl(cr,ncc,clean,D); } }       /* asi el blitter trabaja mientras se preparan los sprites */
+        if(!nfull){ prest=0; ncc=changes(cr); restl(cr,ncc,clean,D); if(luz)ncc+=luzrest(cr+ncc,D[1]); } }       /* asi el blitter trabaja mientras se preparan los sprites */
     struct rect*old[2]={sr[back][0],sr[back][1]}; u32 no[2]={srn[back][0],srn[back][1]};
     for(u32 P=0;P<2;P++){ struct rect*t=sr[NB][P]; sr[NB][P]=sr[back][P]; sr[back][P]=t; }      /* la lista vieja aun hace falta para el plan */
     for(u32 P=0;P<2;P++){ pb[P].s=sg[P];pb[P].e=sg[P]+nsg[P];pb[P].buf=buf[P][back];pb[P].r=sr[back][P];pb[P].P=P<<8; }

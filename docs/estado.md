@@ -12,7 +12,7 @@ La máquina de referencia es una A1200 **con memoria fast**. Medido en las 60 zo
 
 | Con memoria fast | Zonas al máximo (47,5 o más) | A 60 Hz, al 95 % (57 o más) | Zonas a 40 o más |
 |---|---|---|---|
-| 68030 a 28 MHz | 50 de 60 | 43 de 60 | 53 de 60 |
+| 68030 a 28 MHz | 51 de 60 | 44 de 60 | 54 de 60 |
 | 68020 a 14 MHz | 24 de 60 | 19 de 60 (*) | 29 de 60 |
 
 (*) A 60 Hz, medido antes de corregir las prioridades. Dibujar los primeros planos cuesta: con el 68020, la 1-1 baja de 32 a 13
@@ -24,6 +24,8 @@ como mucho unas 160 celdas animadas por imagen (`presu`, solo zonas 41 a 53). A 
 Andando por las demás zonas nunca cambian más de 160 celdas de golpe, así que allí no serviría.
 Los sprites contiguos que forman siempre la misma figura (hasta 32x64) se componen en uno (`unir`): de 1 a 5 imágenes/s
 más en unas seis zonas, hasta 2 menos en alguna otra.
+La 5-2 pasa de 33 a 50 imágenes/s (60 a 60 Hz): su plano B solo lleva los haces, inclinados línea a línea. Se pintan ya
+inclinados en un bitplano (`luzseg`) y queda un tramo de scroll en vez de 190.
 Prioridad del blitter sobre la CPU (BLTPRI): probada, empeora mucho (49 a 36 zonas al máximo).
 
 En las zonas pesadas no se gana: cada imagen cuesta unos 25 ms o más con cualquiera de los dos refrescos. A cambio, a 50 Hz
@@ -56,7 +58,8 @@ Las caídas siguen matando, sin gastar vidas. Se desactiva al volver al título.
 
 ## Diferencias conocidas
 
-- 5-2: faltan los haces de luz diagonales; la sala se ve en penumbra uniforme.
+- 5-2: con fast se ven los haces de luz, pero solo iluminan el decorado: los personajes que los cruzan siguen en penumbra.
+  Sin fast no hay haces.
 - FS-UAE: `accelerator=blizzard-1230-iv` sin la ROM de la tarjeta no da memoria fast; para probar un 68030 con fast,
   `uae_cpu_model=68030 uae_cpu_24bit_addressing=false zorro_iii_memory=16384`.
 - Prioridades: resueltas con memoria fast (hierba y pilares de la 1-1, 5-1, 3-1, cadena de la 4-5, nubes de la 3-9). Sin fast,
